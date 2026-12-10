@@ -104,7 +104,7 @@ export function TimelineChart({ timeline, usedLineOrderFallback }: TimelineChart
 
       <div className="h-56 w-full sm:h-64">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={mutableData} margin={{ top: 14, right: 12, left: -16, bottom: 4 }}>
+          <BarChart data={mutableData} margin={{ top: 22, right: 12, left: -16, bottom: 4 }}>
             <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
             <XAxis
               dataKey="label"

@@ -8,7 +8,7 @@ import {
   saveCardDeleteToken,
   type CreateCardApiResponse
 } from "@/lib/api";
-import { formatRedactionBadgeText } from "@/lib/markdown";
+import { copyTextToClipboard, formatRedactionBadgeText } from "@/lib/markdown";
 
 export interface ShareCardModalProps {
   isOpen: boolean;
@@ -65,9 +65,11 @@ export function ShareCardModal({
   async function handleCopyUrl(): Promise<void> {
     if (!createdCard) return;
     const shareUrl = `${window.location.origin}/c/${createdCard.id}`;
-    await navigator.clipboard.writeText(shareUrl);
-    setCopiedUrl(true);
-    setTimeout(() => setCopiedUrl(false), 2000);
+    const ok = await copyTextToClipboard(shareUrl);
+    if (ok) {
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 2000);
+    }
   }
 
   const shareUrl = createdCard ? `${window.location.origin}/c/${createdCard.id}` : null;
