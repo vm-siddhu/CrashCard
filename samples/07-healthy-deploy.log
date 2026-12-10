@@ -1,0 +1,6 @@
+2026-12-10T20:20:00.010Z INFO  [deploy] Starting CrashCard build on node v22.14.0
+2026-12-10T20:20:01.120Z INFO  [tsc] Typecheck completed with 0 errors
+2026-12-10T20:20:03.480Z INFO  [vite] Built 1624 modules in 2.31s -> dist/assets/index-Ck9Lm2Pq.js
+2026-12-10T20:20:04.015Z INFO  [api] Connected to postgres://app_svc:demo_health_pw@localhost:5432/crashcard
+2026-12-10T20:20:04.220Z INFO  [api] Healthcheck passed at http://127.0.0.1:4000/api/health (200 OK)
+2026-12-10T20:20:04.500Z INFO  [deploy] Service live and accepting traffic

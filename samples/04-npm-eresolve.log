@@ -1,0 +1,16 @@
+2026-12-10T20:05:01.100Z INFO  [ci] Installing dependencies in C:\Users\ciuser\workspace\crashcard
+2026-12-10T20:05:02.250Z WARN  npm WARN deprecated inflight@1.0.6: This module is not supported, and leaks memory.
+2026-12-10T20:05:02.310Z WARN  npm WARN deprecated glob@7.2.3: Glob versions prior to v9 are no longer supported
+2026-12-10T20:05:04.410Z ERROR npm ERR! code ERESOLVE
+npm ERR! ERESOLVE unable to resolve dependency tree
+npm ERR!
+npm ERR! While resolving: crashcard-web@0.1.0
+npm ERR! Found: react@19.0.0
+npm ERR! node_modules/react
+npm ERR!   react@"^19.0.0" from the root project
+npm ERR!
+npm ERR! Could not resolve dependency:
+npm ERR! peer react@"^18.0.0" from legacy-chart-widget@2.4.1
+npm ERR! node_modules/legacy-chart-widget
+npm ERR!   legacy-chart-widget@"^2.4.1" from the root project
+2026-12-10T20:05:04.510Z FATAL [ci] npm install exited with code 1

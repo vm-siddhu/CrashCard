@@ -1,0 +1,13 @@
+2026-12-10T18:10:01.102Z INFO  [boot] Starting CrashCard Worker on commit 8f4c2b91a0d3e7c6f1a2b3c4d5e6f7a8b9c0d1e2
+2026-12-10T18:10:01.118Z INFO  [boot] Built asset dist/assets/index-BYT5OUxD.js in 420ms
+2026-12-10T18:10:01.140Z INFO  [config] Loaded DATABASE_URL=postgres://app_service:demo_pg_pass_9911@db-prod-01.internal.example:5432/crashcard
+2026-12-10T18:10:01.145Z INFO  [config] AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE alertEmail=oncall-dev@example.com
+2026-12-10T18:10:01.150Z INFO  [health] Local probe ready at http://127.0.0.1:4000/api/health
+2026-12-10T18:10:02.004Z ERROR [db] Failed to connect using postgres://app_service:demo_pg_pass_9911@db-prod-01.internal.example:5432/crashcard (requestId=550e8400-e29b-41d4-a716-446655440000)
+Error: connect ECONNREFUSED 198.51.100.24:5432
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1607:16)
+    at connectPool (C:\Users\alexdev\projects\crashcard-api\src\db.ts:42:11)
+2026-12-10T18:10:02.112Z ERROR [http] GET /api/cards/abc123 -> 500 Internal Server Error (db pool unavailable)
+2026-12-10T18:10:02.215Z ERROR [http] POST /api/analyze -> 500 Internal Server Error (db pool unavailable)
+2026-12-10T18:10:02.319Z ERROR [http] GET /api/memory -> 500 Internal Server Error (db pool unavailable)
+2026-12-10T18:10:02.450Z FATAL [process] Unhandled database pool failure; exiting with code 1

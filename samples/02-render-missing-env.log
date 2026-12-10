@@ -1,0 +1,13 @@
+2026-12-10T19:04:10.012Z INFO  [render] Pulling image for service crashcard-api (node version=1.2.3.4, cli v1.2.3.4)
+2026-12-10T19:04:10.450Z INFO  [render] Verified package integrity sha512-2jmj7l5rSw0yVb/vlWAYkK/YBwk=
+2026-12-10T19:04:10.880Z INFO  [render] Local fallback DSN postgres://local_dev:dev_pass_123@localhost:5432/app
+2026-12-10T19:04:11.015Z WARN  [auth] Request from 203.0.113.77 by ops-team@example.org failed validation
+2026-12-10T19:04:11.102Z DEBUG [http] Header Authorization: Bearer demo_bearer_token_AbCdEf1234567890
+2026-12-10T19:04:11.120Z DEBUG [env] JWT_SECRET="super_demo_jwt_secret_for_testing_only"
+2026-12-10T19:04:11.135Z DEBUG [env] WEBHOOK_SIGNING_SALT=K9mP4xQ7vL2nR8wZ5jB3cT6yF1hD9gS
+2026-12-10T19:04:11.201Z ERROR [startup] Missing required environment variable: DATABASE_URL
+    at assertEnv (/home/deploybot/app/dist/server.js:18:5)
+    at Object.<anonymous> (/home/deploybot/app/dist/server.js:44:1)
+    at Module._compile (node:internal/modules/cjs/loader:1546:14)
+2026-12-10T19:04:11.210Z INFO  [docs] See https://render.com/docs/environment-variables for setup steps
+2026-12-10T19:04:11.250Z FATAL [render] Process exited with status 1

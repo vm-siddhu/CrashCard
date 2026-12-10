@@ -1,0 +1,8 @@
+2026-12-10T20:01:10.100Z INFO  [vercel] Running build in Washington, D.C., USA (iad1)
+2026-12-10T20:01:10.350Z INFO  [vercel] Cloning github.com/demo/crashcard (Commit: 7a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b)
+2026-12-10T20:01:11.005Z INFO  [vercel] Build triggered by build-bot@example.com with Authorization: Bearer demo_vercel_token_5544332211
+2026-12-10T20:01:14.210Z INFO  [vercel] Running "npm run build"
+2026-12-10T20:01:16.400Z ERROR [tsc] src/lib/parser.ts(4,28): error TS2307: Cannot find module '@crashcard/missing-pkg' or its corresponding type declarations.
+2026-12-10T20:01:16.405Z ERROR [tsc] src/pages/Home.tsx(19,11): error TS2339: Property 'parseCrash' does not exist on type 'never'.
+2026-12-10T20:01:16.650Z ERROR [vite] Build failed because of TypeScript errors
+2026-12-10T20:01:16.710Z FATAL [vercel] Command "npm run build" exited with status 1

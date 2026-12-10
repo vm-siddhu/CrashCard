@@ -1,0 +1,17 @@
+2026-12-10T20:15:00.100Z INFO  > crashcard-api@0.1.0 start
+2026-12-10T20:15:00.400Z INFO  [api] Binding HTTP server on port 4000
+2026-12-10T20:15:00.510Z ERROR [api] Server startup failed
+Error: listen EADDRINUSE: address already in use :::4000
+    at Server.setupListenHandle [as _listen2] (node:net:1904:16)
+    at listenInCluster (node:net:1961:12)
+2026-12-10T20:15:00.600Z FATAL [api] Process exited with status 1
+2026-12-10T20:16:05.000Z INFO  --- Restarting worker instance ---
+2026-12-10T20:16:05.120Z INFO  > crashcard-api@0.1.0 start
+2026-12-10T20:16:06.100Z INFO  [api] Listening on http://127.0.0.1:4000
+2026-12-10T20:16:12.400Z WARN  [cache] High memory pressure: heap used 482 MB / 512 MB
+2026-12-10T20:16:14.800Z ERROR [gc] <--- Last few GCs --->
+[18421:0x7f881a000000]    9680 ms: Mark-Compact 498.1 (511.2) -> 497.4 (511.2) MB, 412.5 / 0.0 ms
+2026-12-10T20:16:14.920Z FATAL [node] FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+ 1: 0xb83f50 node::Abort() [node]
+ 2: 0xa94836 FatalError(char const*, char const*) [node]
+2026-12-10T20:16:15.100Z FATAL [runtime] Process exited with status 137

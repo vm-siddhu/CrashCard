@@ -1,0 +1,10 @@
+2026-12-10T20:10:00.015Z INFO  [worker] Booting analytics worker for ops-py@example.org from 198.51.100.88
+2026-12-10T20:10:00.120Z INFO  [worker] Loaded WORKER_API_KEY=demo_py_worker_key_998877665544
+2026-12-10T20:10:00.410Z ERROR [worker] Worker startup failed
+Traceback (most recent call last):
+  File "/home/pyrunner/app/main.py", line 14, in <module>
+    from app.db import init_pool
+  File "/home/pyrunner/app/db.py", line 3, in <module>
+    import psycopg2
+ModuleNotFoundError: No module named 'psycopg2'
+2026-12-10T20:10:00.520Z FATAL [worker] Process exited with status 1
