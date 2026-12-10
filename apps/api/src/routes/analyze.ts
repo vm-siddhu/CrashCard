@@ -3,6 +3,7 @@ import { z } from "zod";
 import { hasUsableGeminiKey, loadEnv } from "../config/env.js";
 import { analyzeRateLimiter } from "../middleware/rateLimit.js";
 import { validateBody } from "../middleware/validate.js";
+import { PatternSummarySchema, TriggerCandidateSchema } from "../schemas/crashcard.js";
 import {
   canSpendAiBudget,
   getCachedDiagnosis,
@@ -16,33 +17,6 @@ import {
   generateAiDiagnosis,
   type AnalyzeShortlistPayload
 } from "../services/llm.js";
-
-const PatternSummarySchema = z.object({
-  id: z.string().min(1).max(64),
-  signature: z.string().min(1).max(300),
-  classKey: z.string().max(64).nullable(),
-  severity: z.enum(["FATAL", "ERROR", "WARN", "INFO"]),
-  count: z.number().int().positive(),
-  firstLine: z.number().int().positive(),
-  lastLine: z.number().int().positive(),
-  firstTimestamp: z.number().optional(),
-  sample: z.string().min(1).max(400)
-});
-
-const TriggerCandidateSchema = z.object({
-  id: z.string().min(1).max(64),
-  pattern: PatternSummarySchema,
-  score: z.number(),
-  knownErrorId: z.string().max(64).optional(),
-  contextLines: z
-    .array(
-      z.object({
-        lineNumber: z.number().int().positive(),
-        text: z.string().max(1000)
-      })
-    )
-    .max(25)
-});
 
 const AnalyzeRequestSchema = z.object({
   candidates: z.array(TriggerCandidateSchema).min(1).max(3),

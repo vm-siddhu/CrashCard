@@ -1,31 +1,38 @@
 import {
   getKnownErrorById,
   type AnalysisResult,
+  type CardPayload,
   type Confidence,
+  type Diagnosis,
   type Severity,
   type TriggerCandidate
 } from "@crashcard/core";
 import {
   AlertTriangle,
   ArrowLeft,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
+  Copy,
   Layers,
   Loader2,
   RefreshCw,
   RotateCw,
+  Share2,
   Sparkles,
   Terminal,
   Wrench
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ShareCardModal } from "@/components/ShareCardModal";
 import { TimelineChart } from "@/components/TimelineChart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requestAiDiagnosis, type AnalyzeApiResponse } from "@/lib/api";
+import { formatCardAsMarkdown } from "@/lib/markdown";
 
 export interface AnalysisViewData {
   scrubbedText: string;
@@ -39,6 +46,7 @@ export interface AnalysisViewData {
 
 export interface ResultsPageProps {
   analysisData: AnalysisViewData | null;
+  redactionCounts: Record<string, number>;
   isBusy: boolean;
   onChangeRunScope: (scope: "last" | "all") => void;
 }
@@ -92,11 +100,18 @@ function ContextLinesBlock({ candidate }: { candidate: TriggerCandidate }) {
   );
 }
 
-export function ResultsPage({ analysisData, isBusy, onChangeRunScope }: ResultsPageProps) {
+export function ResultsPage({
+  analysisData,
+  redactionCounts,
+  isBusy,
+  onChangeRunScope
+}: ResultsPageProps) {
   const [cascadeExpanded, setCascadeExpanded] = useState(false);
   const [runnerUpExpanded, setRunnerUpExpanded] = useState(false);
   const [aiState, setAiState] = useState<AiFetchState>({ status: "idle" });
   const [aiRetryNonce, setAiRetryNonce] = useState(0);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [copiedMarkdown, setCopiedMarkdown] = useState(false);
 
   const runAiLookup = useCallback((analysis: AnalysisResult, signal?: AbortSignal) => {
     setAiState({ status: "loading" });
@@ -156,6 +171,65 @@ export function ResultsPage({ analysisData, isBusy, onChangeRunScope }: ResultsP
   const knownError = getKnownErrorById(trigger?.knownErrorId);
   const triggerTime = formatUtcTimestamp(trigger?.pattern.firstTimestamp);
 
+  const shareDiagnosis: Diagnosis | null =
+    aiState.status === "ready"
+      ? aiState.data.diagnosis
+      : trigger
+        ? {
+            triggerId: trigger.id,
+            headline: knownError ? knownError.title : "Primary Failure Trigger",
+            explanation: knownError
+              ? knownError.summary
+              : `Earliest ${trigger.pattern.severity} event at line ${trigger.pattern.firstLine}: ${trigger.pattern.sample}`,
+            whyThisIsTheTrigger: knownError
+              ? `Matched offline rule ${knownError.classKey} at line ${trigger.pattern.firstLine}.`
+              : `Selected by CrashCard domino scoring (score ${trigger.score}).`,
+            confidence: analysis.ruleConfidence,
+            fixes: knownError
+              ? knownError.suggestedFixes.map((fix) => ({ ...fix }))
+              : [{ step: `Inspect lines around line ${trigger.pattern.firstLine}.` }],
+            evidenceLines: [trigger.pattern.firstLine]
+          }
+        : null;
+
+  const shareCardPayload: CardPayload | null = trigger
+    ? {
+        toolHint: analysis.toolHint,
+        ruleConfidence: analysis.ruleConfidence,
+        usedLineOrderFallback: analysis.usedLineOrderFallback,
+        truncatedStartNotice: analysis.truncatedStartNotice,
+        trigger: {
+          ...trigger,
+          contextLines: trigger.contextLines.slice(0, 25).map((line) => ({
+            lineNumber: line.lineNumber,
+            text: line.text.slice(0, 800)
+          }))
+        },
+        runnerUp: runnerUp
+          ? {
+              ...runnerUp,
+              contextLines: runnerUp.contextLines.slice(0, 25).map((line) => ({
+                lineNumber: line.lineNumber,
+                text: line.text.slice(0, 800)
+              }))
+            }
+          : null,
+        cascadeGroups: cascadeGroups.slice(0, 50),
+        cascadeTotalEvents,
+        timeline: timeline.slice(0, 60),
+        diagnosis: shareDiagnosis,
+        diagnosisSource: aiState.status === "ready" ? aiState.data.source : "offline"
+      }
+    : null;
+
+  async function handleCopyMarkdown(): Promise<void> {
+    if (!shareCardPayload) return;
+    const md = formatCardAsMarkdown(shareCardPayload, redactionCounts);
+    await navigator.clipboard.writeText(md);
+    setCopiedMarkdown(true);
+    setTimeout(() => setCopiedMarkdown(false), 2000);
+  }
+
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -170,10 +244,44 @@ export function ResultsPage({ analysisData, isBusy, onChangeRunScope }: ResultsP
           {analysis.toolHint && <Badge variant="secondary">{analysis.toolHint}</Badge>}
         </div>
 
-        <span className="text-xs text-[var(--muted-foreground)]">
-          Shortlist-only AI diagnosis (raw logs never sent)
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {shareCardPayload && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handleCopyMarkdown()}
+              >
+                {copiedMarkdown ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    Copied Markdown
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy as Markdown
+                  </>
+                )}
+              </Button>
+              <Button type="button" size="sm" onClick={() => setShareOpen(true)}>
+                <Share2 className="h-3.5 w-3.5" />
+                Share Debug Card
+              </Button>
+            </>
+          )}
+        </div>
       </div>
+
+      {shareCardPayload && (
+        <ShareCardModal
+          isOpen={shareOpen}
+          cardPayload={shareCardPayload}
+          redactionSummary={redactionCounts}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
 
       {/* Multi-run toggle */}
       {runCount > 1 && (

@@ -2,6 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Link, Route, Routes, useNavigate } from "react-router-dom";
 import { AnalyzePage } from "@/pages/AnalyzePage";
+import { CardPage } from "@/pages/CardPage";
 import { ResultsPage, type AnalysisViewData } from "@/pages/ResultsPage";
 import { ReviewPage, type ReviewData } from "@/pages/ReviewPage";
 import type { WorkerRequest, WorkerResponse } from "@/workers/analyze.worker";
@@ -232,11 +233,13 @@ function CrashCardShell() {
             element={
               <ResultsPage
                 analysisData={analysisData}
+                redactionCounts={reviewData?.result.counts ?? {}}
                 isBusy={isBusy}
                 onChangeRunScope={handleChangeRunScope}
               />
             }
           />
+          <Route path="/c/:id" element={<CardPage />} />
           <Route
             path="*"
             element={

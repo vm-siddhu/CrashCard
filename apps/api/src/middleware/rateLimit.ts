@@ -14,3 +14,18 @@ export const analyzeRateLimiter = rateLimit({
     });
   }
 });
+
+export const createCardRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({
+      error: {
+        code: "RATE_LIMITED",
+        message: "Card creation limit reached (10 per hour). Please try again later."
+      }
+    });
+  }
+});

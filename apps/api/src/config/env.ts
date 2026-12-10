@@ -44,3 +44,13 @@ export function hasUsableGeminiKey(env: AppEnv): boolean {
   }
   return true;
 }
+
+export function hasUsableSupabaseEnv(env: AppEnv): boolean {
+  const url = env.SUPABASE_URL?.trim();
+  const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !key) return false;
+  if (url.includes("your-project.supabase.co") || key.startsWith("your-")) {
+    return false;
+  }
+  return /^https?:\/\//i.test(url);
+}

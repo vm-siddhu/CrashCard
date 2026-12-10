@@ -1,4 +1,4 @@
-import type { AnalysisResult, Diagnosis } from "@crashcard/core";
+import type { AnalysisResult, CardPayload, Diagnosis } from "@crashcard/core";
 
 export interface AnalyzeApiResponse {
   source: "ai" | "fallback";
@@ -6,12 +6,41 @@ export interface AnalyzeApiResponse {
   cached: boolean;
 }
 
+export interface CreateCardApiResponse {
+  id: string;
+  url: string;
+  deleteToken: string;
+  expiresAt: string;
+}
+
+export interface DebugCardApiResponse {
+  id: string;
+  payload: CardPayload;
+  redactionSummary: Record<string, number>;
+  createdAt: string;
+  expiresAt: string;
+  viewCount: number;
+}
+
+const DELETE_TOKENS_STORAGE_KEY = "crashcard_delete_tokens";
+
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://localhost:4000"
 ).replace(/\/+$/, "");
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function extractApiErrorMessage(payload: unknown, fallbackStatus: number): string {
+  if (
+    isRecord(payload) &&
+    isRecord(payload["error"]) &&
+    typeof payload["error"]["message"] === "string"
+  ) {
+    return payload["error"]["message"];
+  }
+  return `API returned status ${fallbackStatus}`;
 }
 
 function isAnalyzeApiResponse(value: unknown): value is AnalyzeApiResponse {
@@ -30,6 +59,28 @@ function isAnalyzeApiResponse(value: unknown): value is AnalyzeApiResponse {
     typeof diagnosis["whyThisIsTheTrigger"] === "string" &&
     Array.isArray(diagnosis["fixes"]) &&
     Array.isArray(diagnosis["evidenceLines"])
+  );
+}
+
+function isCreateCardApiResponse(value: unknown): value is CreateCardApiResponse {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value["id"] === "string" &&
+    typeof value["url"] === "string" &&
+    typeof value["deleteToken"] === "string" &&
+    typeof value["expiresAt"] === "string"
+  );
+}
+
+function isDebugCardApiResponse(value: unknown): value is DebugCardApiResponse {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value["id"] === "string" &&
+    isRecord(value["payload"]) &&
+    isRecord(value["redactionSummary"]) &&
+    typeof value["createdAt"] === "string" &&
+    typeof value["expiresAt"] === "string" &&
+    typeof value["viewCount"] === "number"
   );
 }
 
@@ -63,10 +114,7 @@ export async function requestAiDiagnosis(
   const payload: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
-    if (isRecord(payload) && isRecord(payload["error"]) && typeof payload["error"]["message"] === "string") {
-      throw new Error(payload["error"]["message"]);
-    }
-    throw new Error(`API returned status ${response.status}`);
+    throw new Error(extractApiErrorMessage(payload, response.status));
   }
 
   if (!isAnalyzeApiResponse(payload)) {
@@ -74,4 +122,119 @@ export async function requestAiDiagnosis(
   }
 
   return payload;
+}
+
+export async function createDebugCard(
+  cardPayload: CardPayload,
+  redactionSummary: Record<string, number>,
+  expiresInDays: 1 | 7 | 30
+): Promise<CreateCardApiResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/cards`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      payload: cardPayload,
+      redactionSummary,
+      expiresInDays
+    })
+  });
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(extractApiErrorMessage(payload, response.status));
+  }
+
+  if (!isCreateCardApiResponse(payload)) {
+    throw new Error("Unexpected response shape from /api/cards");
+  }
+
+  return payload;
+}
+
+export async function fetchDebugCard(
+  id: string,
+  signal?: AbortSignal
+): Promise<DebugCardApiResponse | null> {
+  const response = await fetch(`${API_BASE_URL}/api/cards/${encodeURIComponent(id)}`, {
+    method: "GET",
+    signal
+  });
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(extractApiErrorMessage(payload, response.status));
+  }
+
+  if (!isDebugCardApiResponse(payload)) {
+    throw new Error("Unexpected response shape from /api/cards/:id");
+  }
+
+  return payload;
+}
+
+export async function deleteDebugCard(id: string, deleteToken: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/cards/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: {
+      "X-Delete-Token": deleteToken
+    }
+  });
+
+  if (response.status === 404) {
+    return;
+  }
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(extractApiErrorMessage(payload, response.status));
+  }
+}
+
+function readDeleteTokenMap(): Record<string, string> {
+  try {
+    const raw = window.localStorage.getItem(DELETE_TOKENS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return {};
+    const result: Record<string, string> = {};
+    for (const [key, val] of Object.entries(parsed)) {
+      if (typeof val === "string") {
+        result[key] = val;
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+export function saveCardDeleteToken(cardId: string, token: string): void {
+  try {
+    const current = readDeleteTokenMap();
+    current[cardId] = token;
+    window.localStorage.setItem(DELETE_TOKENS_STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // Ignore storage quota errors in restricted browsing modes.
+  }
+}
+
+export function getCardDeleteToken(cardId: string): string | null {
+  const current = readDeleteTokenMap();
+  return current[cardId] ?? null;
+}
+
+export function removeCardDeleteToken(cardId: string): void {
+  try {
+    const current = readDeleteTokenMap();
+    delete current[cardId];
+    window.localStorage.setItem(DELETE_TOKENS_STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // Ignore storage errors.
+  }
 }

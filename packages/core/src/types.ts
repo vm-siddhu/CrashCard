@@ -75,3 +75,17 @@ export interface Diagnosis {
   fixes: DiagnosisFix[];
   evidenceLines: number[];
 }
+
+export interface CardPayload {
+  toolHint?: string;
+  ruleConfidence: Confidence;
+  usedLineOrderFallback: boolean;
+  truncatedStartNotice: boolean;
+  trigger: TriggerCandidate;
+  runnerUp?: TriggerCandidate | null;
+  cascadeGroups: PatternSummary[];
+  cascadeTotalEvents: number;
+  timeline: TimelineBucket[];
+  diagnosis: Diagnosis | null;
+  diagnosisSource?: "ai" | "fallback" | "offline";
+}
