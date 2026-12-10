@@ -1,5 +1,13 @@
 export * from "./constants.js";
 export * from "./types.js";
+export * from "./scrub/preprocess.js";
+export {
+  scrub,
+  scrubWithDetails,
+  type DetailedRedactionMatch,
+  type DetailedScrubResult,
+  type ScrubOptions
+} from "./scrub/index.js";
 
 /**
  * Pure Phase 0 helper used to verify that both apps/web and apps/api
