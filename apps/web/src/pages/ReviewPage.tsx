@@ -17,10 +17,11 @@ export interface ReviewPageProps {
   reviewData: ReviewData | null;
   allowUnmasked: string[];
   manualMasks: string[];
-  isScrubbing: boolean;
+  isBusy: boolean;
   onToggleUnmaskValue: (rawValue: string) => void;
   onAddManualMask: (needle: string) => void;
   onRemoveManualMask: (needle: string) => void;
+  onAnalyzeScrubbed: (scrubbedText: string) => void;
 }
 
 const CATEGORY_DISPLAY: Record<string, string> = {
@@ -136,14 +137,14 @@ export function ReviewPage({
   reviewData,
   allowUnmasked,
   manualMasks,
-  isScrubbing,
+  isBusy,
   onToggleUnmaskValue,
   onAddManualMask,
-  onRemoveManualMask
+  onRemoveManualMask,
+  onAnalyzeScrubbed
 }: ReviewPageProps) {
   const [selectedText, setSelectedText] = useState("");
   const [customInput, setCustomInput] = useState("");
-  const [showPhase2Notice, setShowPhase2Notice] = useState(false);
 
   const possibleCount = useMemo(
     () =>
@@ -326,20 +327,12 @@ export function ReviewPage({
 
         <Button
           type="button"
-          disabled={isScrubbing}
-          onClick={() => setShowPhase2Notice(true)}
+          disabled={isBusy}
+          onClick={() => onAnalyzeScrubbed(result.text)}
         >
-          Continue to Root-Cause Analysis
+          {isBusy ? "Analyzing in Worker..." : "Looks good, analyze"}
         </Button>
       </div>
-
-      {showPhase2Notice && (
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700">
-          Phase 1 checkpoint complete: the scrubbed log ({result.text.length.toLocaleString()}{" "}
-          chars, {totalMasked} redaction{totalMasked === 1 ? "" : "s"}) is ready in browser memory.
-          Domino Effect detection and the error-spike timeline are implemented in Phase 2.
-        </div>
-      )}
     </section>
   );
 }

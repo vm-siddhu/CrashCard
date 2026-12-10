@@ -7,7 +7,7 @@ import {
 import { AlertTriangle, FileText, Scissors, ShieldCheck, Upload } from "lucide-react";
 import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { PHASE_1_SAMPLES } from "@/lib/samples";
+import { ALL_SAMPLES } from "@/lib/samples";
 
 export interface AnalyzePageProps {
   rawText: string;
@@ -102,12 +102,13 @@ export function AnalyzePage({
             Try a Real Crash (Fake Secrets Included)
           </div>
           <div className="flex flex-wrap gap-2">
-            {PHASE_1_SAMPLES.map((sample) => (
+            {ALL_SAMPLES.map((sample) => (
               <Button
                 key={sample.id}
                 type="button"
                 variant="outline"
                 size="sm"
+                className={sample.isHealthy ? "border-emerald-300 text-emerald-800" : undefined}
                 onClick={() => {
                   setFileError(null);
                   onChangeRawText(sample.content);

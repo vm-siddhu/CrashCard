@@ -2,26 +2,33 @@ import { ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Link, Route, Routes, useNavigate } from "react-router-dom";
 import { AnalyzePage } from "@/pages/AnalyzePage";
+import { ResultsPage, type AnalysisViewData } from "@/pages/ResultsPage";
 import { ReviewPage, type ReviewData } from "@/pages/ReviewPage";
 import type { WorkerRequest, WorkerResponse } from "@/workers/analyze.worker";
 
 function isWorkerResponse(value: unknown): value is WorkerResponse {
   if (typeof value !== "object" || value === null) return false;
   const record = value as Record<string, unknown>;
-  return record["type"] === "SCRUB_RESULT" || record["type"] === "ERROR";
+  return (
+    record["type"] === "SCRUB_RESULT" ||
+    record["type"] === "ANALYZE_RESULT" ||
+    record["type"] === "ERROR"
+  );
 }
 
 function CrashCardShell() {
   const navigate = useNavigate();
   const workerRef = useRef<Worker | null>(null);
   const nextRequestIdRef = useRef(1);
-  const pendingNavigateRef = useRef(false);
+  const pendingNavigatePathRef = useRef<string | null>(null);
+  const lastAnalyzedTextRef = useRef<string>("");
 
   const [rawText, setRawText] = useState("");
   const [allowUnmasked, setAllowUnmasked] = useState<string[]>([]);
   const [manualMasks, setManualMasks] = useState<string[]>([]);
   const [reviewData, setReviewData] = useState<ReviewData | null>(null);
-  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [analysisData, setAnalysisData] = useState<AnalysisViewData | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
   const [workerError, setWorkerError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,25 +44,39 @@ function CrashCardShell() {
         return;
       }
 
-      setIsScrubbing(false);
+      setIsBusy(false);
       if (msg.type === "ERROR") {
         setWorkerError(msg.message);
-        pendingNavigateRef.current = false;
+        pendingNavigatePathRef.current = null;
         return;
       }
 
       setWorkerError(null);
-      setReviewData({
-        preprocessedText: msg.preprocessedText,
-        truncatedLinesCount: msg.truncatedLinesCount,
-        result: msg.result,
-        matches: msg.matches,
-        elapsedMs: msg.elapsedMs
-      });
 
-      if (pendingNavigateRef.current) {
-        pendingNavigateRef.current = false;
-        navigate("/review");
+      if (msg.type === "SCRUB_RESULT") {
+        setReviewData({
+          preprocessedText: msg.preprocessedText,
+          truncatedLinesCount: msg.truncatedLinesCount,
+          result: msg.result,
+          matches: msg.matches,
+          elapsedMs: msg.elapsedMs
+        });
+      } else if (msg.type === "ANALYZE_RESULT") {
+        setAnalysisData({
+          scrubbedText: lastAnalyzedTextRef.current,
+          analysis: msg.analysis,
+          runCount: msg.runCount,
+          activeRunScope: msg.activeRunScope,
+          runStartLine: msg.runStartLine,
+          independentSecondaryTrigger: msg.independentSecondaryTrigger,
+          elapsedMs: msg.elapsedMs
+        });
+      }
+
+      const targetPath = pendingNavigatePathRef.current;
+      if (targetPath) {
+        pendingNavigatePathRef.current = null;
+        navigate(targetPath);
       }
     };
 
@@ -66,11 +87,16 @@ function CrashCardShell() {
   }, [navigate]);
 
   const dispatchScrub = useCallback(
-    (text: string, nextAllowUnmasked: string[], nextManualMasks: string[], shouldNavigate: boolean) => {
+    (
+      text: string,
+      nextAllowUnmasked: string[],
+      nextManualMasks: string[],
+      navigateToReview: boolean
+    ) => {
       if (!workerRef.current) return;
       const requestId = nextRequestIdRef.current++;
-      pendingNavigateRef.current = shouldNavigate;
-      setIsScrubbing(true);
+      pendingNavigatePathRef.current = navigateToReview ? "/review" : null;
+      setIsBusy(true);
       setWorkerError(null);
 
       const request: WorkerRequest = {
@@ -85,11 +111,32 @@ function CrashCardShell() {
     []
   );
 
+  const dispatchAnalyze = useCallback(
+    (scrubbedText: string, runScope: "last" | "all", navigateToResults: boolean) => {
+      if (!workerRef.current) return;
+      const requestId = nextRequestIdRef.current++;
+      lastAnalyzedTextRef.current = scrubbedText;
+      pendingNavigatePathRef.current = navigateToResults ? "/results" : null;
+      setIsBusy(true);
+      setWorkerError(null);
+
+      const request: WorkerRequest = {
+        type: "ANALYZE",
+        requestId,
+        scrubbedText,
+        runScope
+      };
+      workerRef.current.postMessage(request);
+    },
+    []
+  );
+
   function handleChangeRawText(nextText: string): void {
     setRawText(nextText);
     setAllowUnmasked([]);
     setManualMasks([]);
     setReviewData(null);
+    setAnalysisData(null);
     setWorkerError(null);
   }
 
@@ -120,6 +167,15 @@ function CrashCardShell() {
     dispatchScrub(rawText, allowUnmasked, nextManual, false);
   }
 
+  function handleAnalyzeScrubbed(scrubbedText: string): void {
+    dispatchAnalyze(scrubbedText, "last", true);
+  }
+
+  function handleChangeRunScope(scope: "last" | "all"): void {
+    if (!analysisData) return;
+    dispatchAnalyze(analysisData.scrubbedText, scope, false);
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-[var(--border)] bg-white">
@@ -135,6 +191,9 @@ function CrashCardShell() {
             <Link to="/review" className="hover:text-slate-900">
               Review
             </Link>
+            <Link to="/results" className="hover:text-slate-900">
+              Results
+            </Link>
           </nav>
         </div>
       </header>
@@ -146,7 +205,7 @@ function CrashCardShell() {
             element={
               <AnalyzePage
                 rawText={rawText}
-                isScrubbing={isScrubbing}
+                isScrubbing={isBusy}
                 workerError={workerError}
                 onChangeRawText={handleChangeRawText}
                 onRunScrub={handleRunScrub}
@@ -160,10 +219,21 @@ function CrashCardShell() {
                 reviewData={reviewData}
                 allowUnmasked={allowUnmasked}
                 manualMasks={manualMasks}
-                isScrubbing={isScrubbing}
+                isBusy={isBusy}
                 onToggleUnmaskValue={handleToggleUnmaskValue}
                 onAddManualMask={handleAddManualMask}
                 onRemoveManualMask={handleRemoveManualMask}
+                onAnalyzeScrubbed={handleAnalyzeScrubbed}
+              />
+            }
+          />
+          <Route
+            path="/results"
+            element={
+              <ResultsPage
+                analysisData={analysisData}
+                isBusy={isBusy}
+                onChangeRunScope={handleChangeRunScope}
               />
             }
           />
@@ -172,7 +242,7 @@ function CrashCardShell() {
             element={
               <AnalyzePage
                 rawText={rawText}
-                isScrubbing={isScrubbing}
+                isScrubbing={isBusy}
                 workerError={workerError}
                 onChangeRawText={handleChangeRawText}
                 onRunScrub={handleRunScrub}

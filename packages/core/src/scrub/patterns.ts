@@ -123,7 +123,7 @@ export const SENSITIVE_KEY_NAMES = [
 ] as const;
 
 export const KEY_VALUE_SECRET_REGEX = new RegExp(
-  `(?:["']?)\\b([A-Za-z0-9_.-]*(?:${SENSITIVE_KEY_NAMES.join("|")}))(?:["']?)\\s*(?:=|:)\\s*(?:"([^"\\r\\n]*)"|'([^'\\r\\n]*)'|([^\\s,;\\r\\n"'}\\]]+))`,
+  `(?:["']?)\\b([A-Za-z0-9_.-]*(?:${SENSITIVE_KEY_NAMES.join("|")}))(?:["']?)\\s*(?:=|:)\\s*(?:"([^"\\r\\n]*)"|'([^'\\r\\n]*)'|(\\[[A-Z][A-Z0-9_]*_\\d+\\]|[^\\s,;\\r\\n"'}\\]]+))`,
   "gi"
 );
 
