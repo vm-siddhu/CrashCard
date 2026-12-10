@@ -1,0 +1,11 @@
+export * from "./constants.js";
+export * from "./types.js";
+
+/**
+ * Pure Phase 0 helper used to verify that both apps/web and apps/api
+ * resolve and execute @crashcard/core cleanly.
+ */
+export function getCoreReadyMessage(consumerName: string): string {
+  const cleanName = consumerName.trim() || "unknown";
+  return `@crashcard/core ready for ${cleanName} (v1 Phase 0)`;
+}

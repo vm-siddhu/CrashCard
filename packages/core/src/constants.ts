@@ -1,0 +1,11 @@
+export const MAX_INPUT_BYTES = 2 * 1024 * 1024;
+export const MAX_INPUT_LINES = 20_000;
+export const MAX_SINGLE_LINE_CHARS = 5_000;
+export const TRIM_KEEP_HEAD_LINES = 2_000;
+export const TRIM_KEEP_TAIL_LINES = 5_000;
+export const ENTROPY_MIN_LENGTH = 20;
+export const ENTROPY_THRESHOLD = 4.2;
+export const CASCADE_WINDOW_MS = 5_000;
+export const CASCADE_WINDOW_LINES = 300;
+export const TIMELINE_TARGET_BUCKETS = 40;
+export const MAX_CARD_PAYLOAD_BYTES = 100 * 1024;
