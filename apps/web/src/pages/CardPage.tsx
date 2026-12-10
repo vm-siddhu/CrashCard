@@ -14,7 +14,7 @@ import {
   Terminal,
   Trash2
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { TimelineChart } from "@/components/TimelineChart";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +26,11 @@ import {
   removeCardDeleteToken,
   type DebugCardApiResponse
 } from "@/lib/api";
-import { formatCardAsMarkdown, formatRedactionBadgeText } from "@/lib/markdown";
+import {
+  copyTextToClipboard,
+  formatCardAsMarkdown,
+  formatRedactionBadgeText
+} from "@/lib/markdown";
 
 function confidenceBadgeClass(confidence: Confidence): string {
   if (confidence === "high") {
@@ -61,7 +65,8 @@ export function CardPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [checkedSteps, setCheckedSteps] = useState<Record<number, boolean>>({});
   const [cascadeExpanded, setCascadeExpanded] = useState(false);
-  const [copiedMarkdown, setCopiedMarkdown] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -100,9 +105,12 @@ export function CardPage() {
   async function handleCopyMarkdown(): Promise<void> {
     if (!card) return;
     const md = formatCardAsMarkdown(card.payload, card.redactionSummary, window.location.href);
-    await navigator.clipboard.writeText(md);
-    setCopiedMarkdown(true);
-    setTimeout(() => setCopiedMarkdown(false), 2000);
+    const ok = await copyTextToClipboard(md);
+    if (copyTimerRef.current !== null) {
+      clearTimeout(copyTimerRef.current);
+    }
+    setCopyStatus(ok ? "copied" : "failed");
+    copyTimerRef.current = setTimeout(() => setCopyStatus("idle"), 2000);
   }
 
   async function handleDeleteCard(): Promise<void> {
@@ -196,10 +204,15 @@ export function CardPage() {
               size="sm"
               onClick={() => void handleCopyMarkdown()}
             >
-              {copiedMarkdown ? (
+              {copyStatus === "copied" ? (
                 <>
-                  <Check className="h-3.5 w-3.5" />
-                  Copied Markdown
+                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  Copied!
+                </>
+              ) : copyStatus === "failed" ? (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy failed — retry
                 </>
               ) : (
                 <>
@@ -360,14 +373,14 @@ export function CardPage() {
                 key={line.lineNumber}
                 className={
                   isTriggerLine
-                    ? "-mx-3 border-l-2 border-red-500 bg-red-950/60 px-3 py-0.5 text-red-100"
+                    ? "-mx-3 flex gap-3 border-l-2 border-red-500 bg-red-950/60 px-3 py-0.5 text-red-100"
                     : "flex gap-3 py-0.5"
                 }
               >
-                <span className="inline-block w-10 shrink-0 select-none text-right text-slate-500">
+                <span className="inline-block min-w-[3rem] shrink-0 select-none pr-2 text-right text-slate-500">
                   {line.lineNumber}
                 </span>
-                <span className="whitespace-pre-wrap break-words">{line.text}</span>
+                <span className="min-w-0 whitespace-pre-wrap break-words">{line.text}</span>
               </div>
             );
           })}

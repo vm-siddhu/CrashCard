@@ -12,10 +12,14 @@ import { memoryRouter } from "./routes/memory.js";
 const env = loadEnv();
 const app = express();
 
+const allowedOrigins = env.CORS_ORIGIN.split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter((origin) => origin.length > 0);
+
 app.use(helmet());
 app.use(
   cors({
-    origin: env.CORS_ORIGIN
+    origin: allowedOrigins.length <= 1 ? (allowedOrigins[0] ?? "*") : allowedOrigins
   })
 );
 app.use(express.json({ limit: "256kb" }));

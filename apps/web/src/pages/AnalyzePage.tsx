@@ -32,6 +32,7 @@ export function AnalyzePage({
 }: AnalyzePageProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [selectedSampleId, setSelectedSampleId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const metrics = useMemo(() => measureInput(rawText), [rawText]);
@@ -39,9 +40,15 @@ export function AnalyzePage({
   const isOverLimit = metrics.exceedsBytes || metrics.exceedsLines;
   const bytesPercent = Math.min(100, Math.round((metrics.byteLength / MAX_INPUT_BYTES) * 100));
   const linesPercent = Math.min(100, Math.round((metrics.lineCount / MAX_INPUT_LINES) * 100));
+  const activeSampleId =
+    selectedSampleId &&
+    ALL_SAMPLES.some((sample) => sample.id === selectedSampleId && sample.content === rawText)
+      ? selectedSampleId
+      : null;
 
   async function readUploadedFile(file: File): Promise<void> {
     setFileError(null);
+    setSelectedSampleId(null);
     const lowerName = file.name.toLowerCase();
     const isAllowedType =
       lowerName.endsWith(".log") ||
@@ -74,6 +81,7 @@ export function AnalyzePage({
   }
 
   function handleTrim(): void {
+    setSelectedSampleId(null);
     const trimmed = trimOversizedInput(rawText);
     onChangeRawText(trimmed);
   }
@@ -102,27 +110,34 @@ export function AnalyzePage({
             Try a Real Crash (Fake Secrets Included)
           </div>
           <div className="flex flex-wrap gap-2">
-            {ALL_SAMPLES.map((sample) => (
-              <Button
-                key={sample.id}
-                type="button"
-                variant="outline"
-                size="sm"
-                className={
-                  sample.isHealthy
-                    ? "border-emerald-300 text-emerald-800 dark:border-emerald-700 dark:text-emerald-300"
-                    : undefined
-                }
-                onClick={() => {
-                  setFileError(null);
-                  onChangeRawText(sample.content);
-                }}
-                title={sample.subtitle}
-              >
-                <FileText className="h-3.5 w-3.5" />
-                {sample.title}
-              </Button>
-            ))}
+            {ALL_SAMPLES.map((sample) => {
+              const isSelected = activeSampleId === sample.id;
+              return (
+                <Button
+                  key={sample.id}
+                  type="button"
+                  variant={isSelected ? "default" : "outline"}
+                  size="sm"
+                  aria-pressed={isSelected}
+                  className={
+                    isSelected
+                      ? "ring-2 ring-[var(--ring)] ring-offset-1"
+                      : sample.isHealthy
+                        ? "border-emerald-300 text-emerald-800 dark:border-emerald-700 dark:text-emerald-300"
+                        : undefined
+                  }
+                  onClick={() => {
+                    setFileError(null);
+                    setSelectedSampleId(sample.id);
+                    onChangeRawText(sample.content);
+                  }}
+                  title={sample.subtitle}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  {sample.title}
+                </Button>
+              );
+            })}
           </div>
         </div>
 
@@ -167,6 +182,7 @@ export function AnalyzePage({
                   size="sm"
                   onClick={() => {
                     setFileError(null);
+                    setSelectedSampleId(null);
                     onChangeRawText("");
                   }}
                 >
@@ -181,6 +197,7 @@ export function AnalyzePage({
             value={rawText}
             onChange={(e) => {
               setFileError(null);
+              setSelectedSampleId(null);
               onChangeRawText(e.target.value);
             }}
             placeholder="Paste terminal output, Docker/Render deploy logs, Node/Python stack traces..."

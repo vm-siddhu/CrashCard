@@ -127,6 +127,7 @@ export function TimelineChart({ timeline, usedLineOrderFallback }: TimelineChart
             {triggerBucket && (
               <ReferenceLine
                 x={triggerBucket.label}
+                position="middle"
                 stroke={triggerStroke}
                 strokeWidth={2}
                 strokeDasharray="4 2"

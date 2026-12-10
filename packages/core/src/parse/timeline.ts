@@ -31,15 +31,22 @@ export function buildTimeline(
     if (timedEvents.length >= 2) {
       const minTs = Math.min(...timedEvents.map((e) => e.timestamp));
       const maxTs = Math.max(...timedEvents.map((e) => e.timestamp));
-      const spanMs = Math.max(1_000, maxTs - minTs);
+      // Align bucket boundaries to whole UTC seconds so 18:10:02.004Z lands in "18:10:02".
+      const originMs = Math.floor(minTs / 1_000) * 1_000;
+      const spanMs = Math.max(1_000, maxTs - originMs);
       const bucketCount = Math.min(
         TIMELINE_TARGET_BUCKETS,
-        Math.max(5, Math.ceil(spanMs / 1_000))
+        Math.max(5, Math.ceil((spanMs + 1) / 1_000))
       );
-      const bucketSizeMs = Math.max(1_000, Math.ceil((spanMs + 1) / bucketCount));
+      const rawBucketSizeMs = Math.max(1_000, Math.ceil((spanMs + 1) / bucketCount));
+      const bucketSizeMs = Math.ceil(rawBucketSizeMs / 1_000) * 1_000;
+      const actualBucketCount = Math.max(
+        5,
+        Math.min(TIMELINE_TARGET_BUCKETS, Math.ceil((spanMs + 1) / bucketSizeMs) + 1)
+      );
 
-      const buckets: TimelineBucket[] = Array.from({ length: bucketCount }, (_, idx) => {
-        const startMs = minTs + idx * bucketSizeMs;
+      const buckets: TimelineBucket[] = Array.from({ length: actualBucketCount }, (_, idx) => {
+        const startMs = originMs + idx * bucketSizeMs;
         const endMs = startMs + bucketSizeMs;
         const trigTs = trigger?.pattern.firstTimestamp;
         const isTriggerBucket =
@@ -60,8 +67,8 @@ export function buildTimeline(
 
       for (const evt of timedEvents) {
         const idx = Math.min(
-          bucketCount - 1,
-          Math.max(0, Math.floor((evt.timestamp - minTs) / bucketSizeMs))
+          actualBucketCount - 1,
+          Math.max(0, Math.floor((evt.timestamp - originMs) / bucketSizeMs))
         );
         const bucket = buckets[idx];
         if (!bucket) continue;
