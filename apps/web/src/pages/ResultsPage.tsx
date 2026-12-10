@@ -13,15 +13,19 @@ import {
   ChevronRight,
   Clock,
   Layers,
+  Loader2,
+  RefreshCw,
   RotateCw,
+  Sparkles,
   Terminal,
   Wrench
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { TimelineChart } from "@/components/TimelineChart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { requestAiDiagnosis, type AnalyzeApiResponse } from "@/lib/api";
 
 export interface AnalysisViewData {
   scrubbedText: string;
@@ -38,6 +42,12 @@ export interface ResultsPageProps {
   isBusy: boolean;
   onChangeRunScope: (scope: "last" | "all") => void;
 }
+
+type AiFetchState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "ready"; data: AnalyzeApiResponse }
+  | { status: "error"; message: string };
 
 function confidenceBadgeClass(confidence: Confidence): string {
   if (confidence === "high") return "border-emerald-300 bg-emerald-100 text-emerald-900";
@@ -57,11 +67,7 @@ function formatUtcTimestamp(ts: number | undefined): string | null {
   return new Date(ts).toISOString().replace("T", " ").replace(".000Z", " UTC");
 }
 
-function ContextLinesBlock({
-  candidate
-}: {
-  candidate: TriggerCandidate;
-}) {
+function ContextLinesBlock({ candidate }: { candidate: TriggerCandidate }) {
   return (
     <div className="mt-3 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-xs leading-relaxed text-slate-200">
       {candidate.contextLines.map((line) => {
@@ -86,13 +92,38 @@ function ContextLinesBlock({
   );
 }
 
-export function ResultsPage({
-  analysisData,
-  isBusy,
-  onChangeRunScope
-}: ResultsPageProps) {
+export function ResultsPage({ analysisData, isBusy, onChangeRunScope }: ResultsPageProps) {
   const [cascadeExpanded, setCascadeExpanded] = useState(false);
   const [runnerUpExpanded, setRunnerUpExpanded] = useState(false);
+  const [aiState, setAiState] = useState<AiFetchState>({ status: "idle" });
+  const [aiRetryNonce, setAiRetryNonce] = useState(0);
+
+  const runAiLookup = useCallback((analysis: AnalysisResult, signal?: AbortSignal) => {
+    setAiState({ status: "loading" });
+    requestAiDiagnosis(analysis, signal)
+      .then((data) => {
+        if (signal?.aborted) return;
+        setAiState({ status: "ready", data });
+      })
+      .catch((err: unknown) => {
+        if (signal?.aborted) return;
+        setAiState({
+          status: "error",
+          message: err instanceof Error ? err.message : "Could not reach AI diagnosis endpoint."
+        });
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!analysisData || !analysisData.analysis.hasFailure || analysisData.analysis.candidates.length === 0) {
+      setAiState({ status: "idle" });
+      return;
+    }
+
+    const controller = new AbortController();
+    runAiLookup(analysisData.analysis, controller.signal);
+    return () => controller.abort();
+  }, [analysisData, aiRetryNonce, runAiLookup]);
 
   if (!analysisData) {
     return (
@@ -113,8 +144,14 @@ export function ResultsPage({
     );
   }
 
-  const { analysis, runCount, activeRunScope, runStartLine, independentSecondaryTrigger, elapsedMs } =
-    analysisData;
+  const {
+    analysis,
+    runCount,
+    activeRunScope,
+    runStartLine,
+    independentSecondaryTrigger,
+    elapsedMs
+  } = analysisData;
   const { trigger, runnerUp, cascadeGroups, cascadeTotalEvents, timeline, topPatterns } = analysis;
   const knownError = getKnownErrorById(trigger?.knownErrorId);
   const triggerTime = formatUtcTimestamp(trigger?.pattern.firstTimestamp);
@@ -134,7 +171,7 @@ export function ResultsPage({
         </div>
 
         <span className="text-xs text-[var(--muted-foreground)]">
-          Offline deterministic diagnosis (Phase 2 — zero AI/network calls)
+          Shortlist-only AI diagnosis (raw logs never sent)
         </span>
       </div>
 
@@ -211,6 +248,128 @@ export function ResultsPage({
       ) : (
         trigger && (
           <>
+            {/* Progressive AI Diagnosis Card */}
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-indigo-600" />
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    Plain-English Diagnosis
+                  </h2>
+                  {aiState.status === "ready" && (
+                    <>
+                      <Badge
+                        variant="outline"
+                        className={
+                          aiState.data.source === "ai"
+                            ? "border-indigo-300 bg-indigo-50 text-indigo-900"
+                            : "border-amber-300 bg-amber-50 text-amber-900"
+                        }
+                      >
+                        {aiState.data.source === "ai" ? "Gemini AI" : "Offline Fallback"}
+                      </Badge>
+                      {aiState.data.cached && <Badge variant="secondary">Cached</Badge>}
+                    </>
+                  )}
+                </div>
+
+                {(aiState.status === "error" ||
+                  (aiState.status === "ready" && aiState.data.source === "fallback")) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAiRetryNonce((n) => n + 1)}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Retry AI Diagnosis
+                  </Button>
+                )}
+              </div>
+
+              {aiState.status === "loading" && (
+                <div className="mt-3 flex items-center gap-2 text-xs text-slate-600">
+                  <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+                  <span>
+                    Sending scrubbed shortlist (top {analysis.candidates.length} candidate(s)) for
+                    AI explanation... Deterministic trigger results below are ready.
+                  </span>
+                </div>
+              )}
+
+              {aiState.status === "error" && (
+                <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                  AI API unreachable ({aiState.message}). Showing offline rule-based diagnosis below.
+                </div>
+              )}
+
+              {aiState.status === "ready" && (
+                <div className="mt-3 space-y-3">
+                  {aiState.data.source === "fallback" && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      AI is unconfigured, over daily budget, or unavailable — served deterministic{" "}
+                      <code>knownErrors</code> fallback instead.
+                    </div>
+                  )}
+
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-semibold text-slate-900">
+                        {aiState.data.diagnosis.headline}
+                      </h3>
+                      <Badge className={confidenceBadgeClass(aiState.data.diagnosis.confidence)}>
+                        {aiState.data.diagnosis.confidence} confidence
+                      </Badge>
+                    </div>
+                    <p className="mt-1.5 text-sm text-slate-700">
+                      {aiState.data.diagnosis.explanation}
+                    </p>
+                    <p className="mt-1.5 text-xs text-slate-600">
+                      <strong>Why this is the trigger:</strong>{" "}
+                      {aiState.data.diagnosis.whyThisIsTheTrigger}
+                    </p>
+                  </div>
+
+                  {aiState.data.diagnosis.evidenceLines.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="text-slate-500">Evidence lines:</span>
+                      {aiState.data.diagnosis.evidenceLines.map((ln) => (
+                        <Badge key={ln} variant="outline">
+                          Line {ln}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+                    <div className="text-xs font-semibold text-slate-700">
+                      {aiState.data.source === "ai"
+                        ? "Suggested fixes (AI-generated, double-check before running)"
+                        : "Suggested fixes (Rule-based fallback)"}
+                    </div>
+                    <ul className="space-y-2 text-xs text-slate-800">
+                      {aiState.data.diagnosis.fixes.map((fix, idx) => (
+                        <li key={idx} className="rounded-md border border-slate-200 bg-white p-2.5">
+                          <div>{fix.step}</div>
+                          {fix.command && (
+                            <div className="mt-1.5 flex items-center gap-1.5 rounded bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-slate-100">
+                              <Terminal className="h-3 w-3 shrink-0 text-slate-400" />
+                              <span>{fix.command}</span>
+                            </div>
+                          )}
+                          {fix.caution && (
+                            <div className="mt-1 text-[11px] text-amber-800">
+                              Caution: {fix.caution}
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Primary Root-Cause Trigger Card */}
             <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -242,46 +401,16 @@ export function ResultsPage({
 
               <ContextLinesBlock candidate={trigger} />
 
-              {/* Offline KnownError Explanation */}
-              {knownError ? (
+              {knownError && (
                 <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
                   <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                     <Wrench className="h-4 w-4 text-slate-700" />
-                    Offline Rule Match ({knownError.classKey})
+                    Offline Rule Reference ({knownError.classKey})
                   </div>
                   <p className="mt-1.5 text-sm text-slate-700">{knownError.summary}</p>
                   <p className="mt-1.5 text-xs text-slate-600">
                     <strong>Common cause:</strong> {knownError.whyItHappens}
                   </p>
-
-                  <div className="mt-3 space-y-2">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Offline Suggested Checks
-                    </div>
-                    <ul className="space-y-2 text-xs text-slate-800">
-                      {knownError.suggestedFixes.map((fix, idx) => (
-                        <li key={idx} className="rounded-md border border-slate-200 bg-white p-2.5">
-                          <div>{fix.step}</div>
-                          {fix.command && (
-                            <div className="mt-1.5 flex items-center gap-1.5 rounded bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-slate-100">
-                              <Terminal className="h-3 w-3 shrink-0 text-slate-400" />
-                              <span>{fix.command}</span>
-                            </div>
-                          )}
-                          {fix.caution && (
-                            <div className="mt-1 text-[11px] text-amber-800">
-                              Caution: {fix.caution}
-                            </div>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700">
-                  No exact match in the offline known-errors library. Plain-English AI diagnosis
-                  for custom errors arrives in Phase 3.
                 </div>
               )}
             </div>
@@ -319,9 +448,7 @@ export function ResultsPage({
                     {runnerUpExpanded ? "Hide Context" : "Inspect Context"}
                   </Button>
                 </div>
-                <div className="mt-2 font-mono text-xs text-slate-800">
-                  {runnerUp.pattern.sample}
-                </div>
+                <div className="mt-2 font-mono text-xs text-slate-800">{runnerUp.pattern.sample}</div>
                 {runnerUpExpanded && <ContextLinesBlock candidate={runnerUp} />}
               </div>
             )}
@@ -396,9 +523,7 @@ export function ResultsPage({
                     className="rounded-lg border border-[var(--border)] bg-slate-50 p-3 text-xs"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge className={severityBadgeClass(group.severity)}>
-                        {group.severity}
-                      </Badge>
+                      <Badge className={severityBadgeClass(group.severity)}>{group.severity}</Badge>
                       <Badge variant="outline">{group.count}x</Badge>
                       <span className="text-slate-600">
                         Lines {group.firstLine}–{group.lastLine}

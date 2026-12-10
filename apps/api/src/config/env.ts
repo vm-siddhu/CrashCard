@@ -1,15 +1,22 @@
 import { z } from "zod";
 
+const emptyToUndefined = (value: unknown): unknown => {
+  if (typeof value === "string" && value.trim() === "") {
+    return undefined;
+  }
+  return value;
+};
+
 const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   CORS_ORIGIN: z.string().min(1).default("http://localhost:5173"),
-  SUPABASE_URL: z.string().url().optional(),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
-  GEMINI_API_KEY: z.string().min(1).optional(),
+  SUPABASE_URL: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+  SUPABASE_SERVICE_ROLE_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+  GEMINI_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   GEMINI_MODEL: z.string().min(1).default("gemini-2.5-flash"),
   AI_DAILY_GLOBAL_LIMIT: z.coerce.number().int().positive().default(200),
   AI_DAILY_IP_LIMIT: z.coerce.number().int().positive().default(20),
-  CLEANUP_SECRET: z.string().min(1).optional()
+  CLEANUP_SECRET: z.preprocess(emptyToUndefined, z.string().min(1).optional())
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
@@ -21,4 +28,19 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     throw new Error(`Invalid environment configuration for: ${invalidKeys}`);
   }
   return parsed.data;
+}
+
+export function hasUsableGeminiKey(env: AppEnv): boolean {
+  const key = env.GEMINI_API_KEY?.trim();
+  if (!key) return false;
+  const lower = key.toLowerCase();
+  if (
+    lower.startsWith("your-") ||
+    lower.startsWith("replace-") ||
+    lower.includes("placeholder") ||
+    lower === "changeme"
+  ) {
+    return false;
+  }
+  return true;
 }
