@@ -1,6 +1,8 @@
-import { ShieldCheck } from "lucide-react";
+import { Moon, ShieldCheck, Sun } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Link, Route, Routes, useNavigate } from "react-router-dom";
+import { ThemeContext, applyTheme, getInitialTheme, saveTheme, type ThemeMode } from "@/lib/theme";
+import { AboutPage } from "@/pages/AboutPage";
 import { AnalyzePage } from "@/pages/AnalyzePage";
 import { CardPage } from "@/pages/CardPage";
 import { MemoryPage } from "@/pages/MemoryPage";
@@ -25,6 +27,7 @@ function CrashCardShell() {
   const pendingNavigatePathRef = useRef<string | null>(null);
   const lastAnalyzedTextRef = useRef<string>("");
 
+  const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const [rawText, setRawText] = useState("");
   const [allowUnmasked, setAllowUnmasked] = useState<string[]>([]);
   const [manualMasks, setManualMasks] = useState<string[]>([]);
@@ -32,6 +35,15 @@ function CrashCardShell() {
   const [analysisData, setAnalysisData] = useState<AnalysisViewData | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [workerError, setWorkerError] = useState<string | null>(null);
+
+  useEffect(() => {
+    applyTheme(theme);
+    saveTheme(theme);
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  }, []);
 
   useEffect(() => {
     const worker = new Worker(new URL("./workers/analyze.worker.ts", import.meta.url), {
@@ -179,87 +191,110 @@ function CrashCardShell() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-[var(--border)] bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link to="/" className="flex items-center gap-2 font-semibold text-slate-900">
-            <ShieldCheck className="h-5 w-5 text-emerald-600" />
-            <span>CrashCard</span>
-          </Link>
-          <nav className="flex items-center gap-4 text-xs font-medium text-slate-600">
-            <Link to="/" className="hover:text-slate-900">
-              Analyze
+    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+      <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] transition-colors">
+        <header className="border-b border-[var(--border)] bg-[var(--card)]">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <Link to="/" className="flex items-center gap-2 font-semibold">
+              <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              <span>CrashCard</span>
             </Link>
-            <Link to="/review" className="hover:text-slate-900">
-              Review
-            </Link>
-            <Link to="/results" className="hover:text-slate-900">
-              Results
-            </Link>
-            <Link to="/memory" className="hover:text-slate-900">
-              Fix Memory
-            </Link>
-          </nav>
-        </div>
-      </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <AnalyzePage
-                rawText={rawText}
-                isScrubbing={isBusy}
-                workerError={workerError}
-                onChangeRawText={handleChangeRawText}
-                onRunScrub={handleRunScrub}
-              />
-            }
-          />
-          <Route
-            path="/review"
-            element={
-              <ReviewPage
-                reviewData={reviewData}
-                allowUnmasked={allowUnmasked}
-                manualMasks={manualMasks}
-                isBusy={isBusy}
-                onToggleUnmaskValue={handleToggleUnmaskValue}
-                onAddManualMask={handleAddManualMask}
-                onRemoveManualMask={handleRemoveManualMask}
-                onAnalyzeScrubbed={handleAnalyzeScrubbed}
-              />
-            }
-          />
-          <Route
-            path="/results"
-            element={
-              <ResultsPage
-                analysisData={analysisData}
-                redactionCounts={reviewData?.result.counts ?? {}}
-                isBusy={isBusy}
-                onChangeRunScope={handleChangeRunScope}
-              />
-            }
-          />
-          <Route path="/c/:id" element={<CardPage />} />
-          <Route path="/memory" element={<MemoryPage />} />
-          <Route
-            path="*"
-            element={
-              <AnalyzePage
-                rawText={rawText}
-                isScrubbing={isBusy}
-                workerError={workerError}
-                onChangeRawText={handleChangeRawText}
-                onRunScrub={handleRunScrub}
-              />
-            }
-          />
-        </Routes>
-      </main>
-    </div>
+            <div className="flex items-center gap-4">
+              <nav
+                aria-label="Primary"
+                className="flex flex-wrap items-center gap-4 text-xs font-medium text-[var(--muted-foreground)]"
+              >
+                <Link to="/" className="hover:text-[var(--foreground)]">
+                  Analyze
+                </Link>
+                <Link to="/review" className="hover:text-[var(--foreground)]">
+                  Review
+                </Link>
+                <Link to="/results" className="hover:text-[var(--foreground)]">
+                  Results
+                </Link>
+                <Link to="/memory" className="hover:text-[var(--foreground)]">
+                  Fix Memory
+                </Link>
+                <Link to="/about" className="hover:text-[var(--foreground)]">
+                  About / Privacy
+                </Link>
+              </nav>
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              >
+                {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <AnalyzePage
+                  rawText={rawText}
+                  isScrubbing={isBusy}
+                  workerError={workerError}
+                  onChangeRawText={handleChangeRawText}
+                  onRunScrub={handleRunScrub}
+                />
+              }
+            />
+            <Route
+              path="/review"
+              element={
+                <ReviewPage
+                  reviewData={reviewData}
+                  allowUnmasked={allowUnmasked}
+                  manualMasks={manualMasks}
+                  isBusy={isBusy}
+                  onToggleUnmaskValue={handleToggleUnmaskValue}
+                  onAddManualMask={handleAddManualMask}
+                  onRemoveManualMask={handleRemoveManualMask}
+                  onAnalyzeScrubbed={handleAnalyzeScrubbed}
+                />
+              }
+            />
+            <Route
+              path="/results"
+              element={
+                <ResultsPage
+                  analysisData={analysisData}
+                  redactionCounts={reviewData?.result.counts ?? {}}
+                  isBusy={isBusy}
+                  onChangeRunScope={handleChangeRunScope}
+                />
+              }
+            />
+            <Route path="/c/:id" element={<CardPage />} />
+            <Route path="/memory" element={<MemoryPage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/privacy" element={<AboutPage />} />
+            <Route
+              path="*"
+              element={
+                <AnalyzePage
+                  rawText={rawText}
+                  isScrubbing={isBusy}
+                  workerError={workerError}
+                  onChangeRawText={handleChangeRawText}
+                  onRunScrub={handleRunScrub}
+                />
+              }
+            />
+          </Routes>
+        </main>
+      </div>
+    </ThemeContext.Provider>
   );
 }
 

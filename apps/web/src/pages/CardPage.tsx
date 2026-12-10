@@ -29,16 +29,26 @@ import {
 import { formatCardAsMarkdown, formatRedactionBadgeText } from "@/lib/markdown";
 
 function confidenceBadgeClass(confidence: Confidence): string {
-  if (confidence === "high") return "border-emerald-300 bg-emerald-100 text-emerald-900";
-  if (confidence === "medium") return "border-amber-300 bg-amber-100 text-amber-900";
-  return "border-rose-300 bg-rose-100 text-rose-900";
+  if (confidence === "high") {
+    return "border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-200";
+  }
+  if (confidence === "medium") {
+    return "border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-200";
+  }
+  return "border-rose-300 bg-rose-100 text-rose-900 dark:border-rose-700 dark:bg-rose-950/70 dark:text-rose-200";
 }
 
 function severityBadgeClass(severity: Severity): string {
-  if (severity === "FATAL") return "border-red-400 bg-red-100 text-red-900";
-  if (severity === "ERROR") return "border-rose-300 bg-rose-50 text-rose-800";
-  if (severity === "WARN") return "border-amber-300 bg-amber-50 text-amber-800";
-  return "border-slate-200 bg-slate-100 text-slate-700";
+  if (severity === "FATAL") {
+    return "border-red-400 bg-red-100 text-red-900 dark:border-red-700 dark:bg-red-950/70 dark:text-red-200";
+  }
+  if (severity === "ERROR") {
+    return "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950/50 dark:text-rose-200";
+  }
+  if (severity === "WARN") {
+    return "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200";
+  }
+  return "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300";
 }
 
 export function CardPage() {
@@ -124,8 +134,8 @@ export function CardPage() {
   if (status === "not_found" || status === "deleted") {
     return (
       <section className="mx-auto max-w-xl rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
-        <div className="flex items-center gap-2 text-slate-900">
-          <AlertTriangle className="h-5 w-5 text-amber-600" />
+        <div className="flex items-center gap-2">
+          <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
           <h1 className="text-lg font-semibold">
             {status === "deleted" ? "Debug card deleted" : "Debug card not found or expired"}
           </h1>
@@ -172,7 +182,7 @@ export function CardPage() {
       <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge className="border-emerald-300 bg-emerald-50 text-emerald-900">
+            <Badge className="border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200">
               <ShieldCheck className="mr-1 h-3 w-3" />
               {formatRedactionBadgeText(redactionSummary)}
             </Badge>
@@ -273,30 +283,34 @@ export function CardPage() {
             )}
           </div>
 
-          <h1 className="mt-2 text-lg font-semibold text-slate-900">{diagnosis.headline}</h1>
-          <p className="mt-1.5 text-sm text-slate-700">{diagnosis.explanation}</p>
-          <p className="mt-1.5 text-xs text-slate-600">
+          <h1 className="mt-2 text-lg font-semibold">{diagnosis.headline}</h1>
+          <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300">
+            {diagnosis.explanation}
+          </p>
+          <p className="mt-1.5 text-xs text-[var(--muted-foreground)]">
             <strong>Why this is the trigger:</strong> {diagnosis.whyThisIsTheTrigger}
           </p>
 
           {diagnosis.fixes.length > 0 && (
-            <div className="mt-4 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+            <div className="mt-4 space-y-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-800">
+                <span className="text-xs font-semibold">
                   {payload.diagnosisSource === "ai"
                     ? "Suggested fixes (AI-generated, double-check before running)"
                     : "Suggested fix checklist"}
                 </span>
-                <span className="text-[11px] text-slate-500">Checkboxes stay local in this tab</span>
+                <span className="text-[11px] text-[var(--muted-foreground)]">
+                  Checkboxes stay local in this tab
+                </span>
               </div>
 
-              <ul className="space-y-2 text-xs text-slate-800">
+              <ul className="space-y-2 text-xs">
                 {diagnosis.fixes.map((fix, idx) => {
                   const checked = Boolean(checkedSteps[idx]);
                   return (
                     <li
                       key={idx}
-                      className="rounded-md border border-slate-200 bg-white p-2.5"
+                      className="rounded-md border border-[var(--border)] bg-[var(--card)] p-2.5"
                     >
                       <label className="flex cursor-pointer items-start gap-2">
                         <input
@@ -332,10 +346,10 @@ export function CardPage() {
       {/* Scrubbed Trigger Context */}
       <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-slate-900">
+          <h2 className="text-sm font-semibold">
             Scrubbed Trigger Context (Line {trigger.pattern.firstLine})
           </h2>
-          <span className="text-xs text-slate-500">Plain text · Secrets masked</span>
+          <span className="text-xs text-[var(--muted-foreground)]">Plain text · Secrets masked</span>
         </div>
 
         <div className="mt-3 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-xs leading-relaxed text-slate-200">
@@ -362,7 +376,7 @@ export function CardPage() {
 
       {/* Timeline */}
       <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
-        <h2 className="mb-3 text-sm font-semibold text-slate-900">Error-Spike Timeline</h2>
+        <h2 className="mb-3 text-sm font-semibold">Error-Spike Timeline</h2>
         <TimelineChart
           timeline={timeline}
           usedLineOrderFallback={payload.usedLineOrderFallback}
@@ -378,16 +392,16 @@ export function CardPage() {
             className="flex w-full items-center justify-between text-left"
           >
             <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-slate-600" />
-              <span className="text-sm font-semibold text-slate-900">
+              <Layers className="h-4 w-4 text-[var(--muted-foreground)]" />
+              <span className="text-sm font-semibold">
                 Cascading Symptoms ({cascadeTotalEvents} event{cascadeTotalEvents === 1 ? "" : "s"}{" "}
                 in {cascadeGroups.length} group{cascadeGroups.length === 1 ? "" : "s"})
               </span>
             </div>
             {cascadeExpanded ? (
-              <ChevronDown className="h-4 w-4 text-slate-500" />
+              <ChevronDown className="h-4 w-4 text-[var(--muted-foreground)]" />
             ) : (
-              <ChevronRight className="h-4 w-4 text-slate-500" />
+              <ChevronRight className="h-4 w-4 text-[var(--muted-foreground)]" />
             )}
           </button>
 
@@ -396,16 +410,16 @@ export function CardPage() {
               {cascadeGroups.map((group) => (
                 <div
                   key={group.id}
-                  className="rounded-lg border border-[var(--border)] bg-slate-50 p-3 text-xs"
+                  className="rounded-lg border border-[var(--border)] bg-[var(--muted)] p-3 text-xs"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge className={severityBadgeClass(group.severity)}>{group.severity}</Badge>
                     <Badge variant="outline">{group.count}x</Badge>
-                    <span className="text-slate-600">
+                    <span className="text-[var(--muted-foreground)]">
                       Lines {group.firstLine}–{group.lastLine}
                     </span>
                   </div>
-                  <div className="mt-1.5 break-words font-mono text-slate-800">{group.sample}</div>
+                  <div className="mt-1.5 break-words font-mono">{group.sample}</div>
                 </div>
               ))}
             </div>

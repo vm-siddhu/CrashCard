@@ -155,7 +155,7 @@ export function ReviewPage({
   if (!reviewData) {
     return (
       <section className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
-        <h1 className="text-lg font-semibold text-slate-900">Nothing to review yet</h1>
+        <h1 className="text-lg font-semibold">Nothing to review yet</h1>
         <p className="mt-1 text-sm text-[var(--muted-foreground)]">
           Paste or choose a crash log on the Analyze screen first to run the local secret scrubber.
         </p>
@@ -197,8 +197,8 @@ export function ReviewPage({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-emerald-700" />
-              <h1 className="text-xl font-semibold text-slate-900">Review Masked Secrets</h1>
+              <ShieldCheck className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
+              <h1 className="text-xl font-semibold">Review Masked Secrets</h1>
             </div>
             <p className="mt-1 text-sm text-[var(--muted-foreground)]">
               Automated masking reduces leaks, though no pattern detector catches everything. Please
@@ -213,7 +213,7 @@ export function ReviewPage({
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900">
+        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3.5 py-2.5 text-sm font-medium">
           <span>{summaryText}</span>
           {possibleCount > 0 && (
             <Badge variant="possible">
@@ -230,7 +230,7 @@ export function ReviewPage({
               value={customInput}
               onChange={(e) => setCustomInput(e.target.value)}
               placeholder="Missed something? Type or paste any text to mask everywhere..."
-              className="h-9 min-w-[240px] flex-1 rounded-md border border-[var(--border)] px-3 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900"
+              className="h-9 min-w-[240px] flex-1 rounded-md border border-[var(--border)] bg-[var(--background)] px-3 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
             <Button type="submit" size="sm" variant="secondary" disabled={!customInput.trim()}>
               <Plus className="h-3.5 w-3.5" />
@@ -262,7 +262,7 @@ export function ReviewPage({
                 key={`unmasked-${val}`}
                 type="button"
                 onClick={() => onToggleUnmaskValue(val)}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-slate-700 hover:bg-slate-100"
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--background)] px-2 py-1 hover:bg-[var(--muted)]"
                 title="Click to re-mask this value"
               >
                 <Eye className="h-3 w-3 text-slate-500" />
@@ -274,7 +274,7 @@ export function ReviewPage({
                 key={`manual-${val}`}
                 type="button"
                 onClick={() => onRemoveManualMask(val)}
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-emerald-900 hover:bg-emerald-100"
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/60"
                 title="Click to remove this manual mask"
               >
                 <EyeOff className="h-3 w-3" />
@@ -288,14 +288,14 @@ export function ReviewPage({
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Before (Browser Memory Only)</h2>
+            <h2 className="text-sm font-semibold">Before (Browser Memory Only)</h2>
             <span className="text-xs text-[var(--muted-foreground)]">
               Select any text to mask it everywhere
             </span>
           </div>
           <pre
             onMouseUp={handleSelectionCapture}
-            className="max-h-[460px] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border)] bg-slate-50 p-3 font-mono text-xs leading-relaxed text-slate-800"
+            className="max-h-[460px] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--border)] bg-slate-50 p-3 font-mono text-xs leading-relaxed text-slate-800 dark:bg-slate-900 dark:text-slate-200"
           >
             {renderBeforeSegments(preprocessedText, matches)}
           </pre>
@@ -303,7 +303,7 @@ export function ReviewPage({
 
         <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">After (Scrubbed Output)</h2>
+            <h2 className="text-sm font-semibold">After (Scrubbed Output)</h2>
             <span className="text-xs text-[var(--muted-foreground)]">
               Click any <code>[LABEL]</code> pill to unmask a false positive
             </span>

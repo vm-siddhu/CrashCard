@@ -73,16 +73,26 @@ type AiFetchState =
   | { status: "error"; message: string };
 
 function confidenceBadgeClass(confidence: Confidence): string {
-  if (confidence === "high") return "border-emerald-300 bg-emerald-100 text-emerald-900";
-  if (confidence === "medium") return "border-amber-300 bg-amber-100 text-amber-900";
-  return "border-rose-300 bg-rose-100 text-rose-900";
+  if (confidence === "high") {
+    return "border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-200";
+  }
+  if (confidence === "medium") {
+    return "border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-200";
+  }
+  return "border-rose-300 bg-rose-100 text-rose-900 dark:border-rose-700 dark:bg-rose-950/70 dark:text-rose-200";
 }
 
 function severityBadgeClass(severity: Severity): string {
-  if (severity === "FATAL") return "border-red-400 bg-red-100 text-red-900";
-  if (severity === "ERROR") return "border-rose-300 bg-rose-50 text-rose-800";
-  if (severity === "WARN") return "border-amber-300 bg-amber-50 text-amber-800";
-  return "border-slate-200 bg-slate-100 text-slate-700";
+  if (severity === "FATAL") {
+    return "border-red-400 bg-red-100 text-red-900 dark:border-red-700 dark:bg-red-950/70 dark:text-red-200";
+  }
+  if (severity === "ERROR") {
+    return "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950/50 dark:text-rose-200";
+  }
+  if (severity === "WARN") {
+    return "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200";
+  }
+  return "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300";
 }
 
 function formatUtcTimestamp(ts: number | undefined): string | null {
@@ -124,6 +134,7 @@ export function ResultsPage({
   const [cascadeExpanded, setCascadeExpanded] = useState(false);
   const [runnerUpExpanded, setRunnerUpExpanded] = useState(false);
   const [aiState, setAiState] = useState<AiFetchState>({ status: "idle" });
+  const [aiSlowWake, setAiSlowWake] = useState(false);
   const [aiRetryNonce, setAiRetryNonce] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
   const [resolveOpen, setResolveOpen] = useState(false);
@@ -136,6 +147,11 @@ export function ResultsPage({
 
   const runAiLookup = useCallback((analysis: AnalysisResult, signal?: AbortSignal) => {
     setAiState({ status: "loading" });
+    setAiSlowWake(false);
+    const wakeTimer = setTimeout(() => {
+      if (!signal?.aborted) setAiSlowWake(true);
+    }, 3000);
+
     requestAiDiagnosis(analysis, signal)
       .then((data) => {
         if (signal?.aborted) return;
@@ -147,6 +163,10 @@ export function ResultsPage({
           status: "error",
           message: err instanceof Error ? err.message : "Could not reach AI diagnosis endpoint."
         });
+      })
+      .finally(() => {
+        clearTimeout(wakeTimer);
+        if (!signal?.aborted) setAiSlowWake(false);
       });
   }, []);
 
@@ -200,7 +220,7 @@ export function ResultsPage({
   if (!analysisData) {
     return (
       <section className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
-        <h1 className="text-lg font-semibold text-slate-900">No analysis run yet</h1>
+        <h1 className="text-lg font-semibold">No analysis run yet</h1>
         <p className="mt-1 text-sm text-[var(--muted-foreground)]">
           Paste a crash log, review the masked secrets, and click &ldquo;Looks good, analyze&rdquo;.
         </p>
@@ -371,7 +391,7 @@ export function ResultsPage({
       )}
 
       {resolvedSavedBanner && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
           <div className="flex items-center gap-2">
             <BookmarkCheck className="h-4 w-4 shrink-0" />
             <span>Saved fix note to your local device Fix Memory.</span>
@@ -384,7 +404,7 @@ export function ResultsPage({
 
       {/* Fix Memory Match Banner */}
       {memoryMatch && memoryMatch.matchType !== "none" && memoryMatch.matches[0] && (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 p-4 shadow-sm">
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 p-4 shadow-sm dark:border-indigo-800 dark:bg-indigo-950/50">
           {(() => {
             const topMatch = memoryMatch.matches[0];
             if (!topMatch) return null;
@@ -396,20 +416,23 @@ export function ResultsPage({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <History className="h-4 w-4 text-indigo-700" />
-                    <span className="text-xs font-semibold uppercase tracking-wide text-indigo-900">
+                    <History className="h-4 w-4 text-indigo-700 dark:text-indigo-300" />
+                    <span className="text-xs font-semibold uppercase tracking-wide text-indigo-900 dark:text-indigo-200">
                       Fix Memory Match
                     </span>
-                    <Badge variant="outline" className="border-indigo-300 bg-white text-indigo-900">
+                    <Badge
+                      variant="outline"
+                      className="border-indigo-300 bg-white text-indigo-900 dark:border-indigo-700 dark:bg-slate-900 dark:text-indigo-200"
+                    >
                       {memoryMatch.matchType === "exact"
                         ? "Exact fingerprint"
                         : `Same error class (${topMatch.classKey ?? "class"})`}
                     </Badge>
-                    <span className="text-xs text-indigo-700">
+                    <span className="text-xs text-indigo-700 dark:text-indigo-300">
                       Worked: {topMatch.workedCount} · Didn&rsquo;t work: {topMatch.failedCount}
                     </span>
                   </div>
-                  <p className="text-sm font-medium text-slate-900">
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                     You hit this {ageText}
                     {projectPart}: &ldquo;{topMatch.note}&rdquo;
                   </p>
@@ -421,7 +444,7 @@ export function ResultsPage({
                     size="sm"
                     variant="outline"
                     disabled={feedbackBusy || alreadyVoted}
-                    className="border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50"
+                    className="border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
                     onClick={() => {
                       setFeedbackBusy(true);
                       void sendFixMemoryFeedback(topMatch.id, true)
@@ -442,7 +465,7 @@ export function ResultsPage({
                     size="sm"
                     variant="outline"
                     disabled={feedbackBusy || alreadyVoted}
-                    className="border-rose-300 bg-white text-rose-800 hover:bg-rose-50"
+                    className="border-rose-300 bg-white text-rose-800 hover:bg-rose-50 dark:border-rose-700 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/60"
                     onClick={() => {
                       setFeedbackBusy(true);
                       void sendFixMemoryFeedback(topMatch.id, false)
@@ -467,9 +490,9 @@ export function ResultsPage({
 
       {/* Multi-run toggle */}
       {runCount > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs shadow-sm">
-          <div className="flex items-center gap-2 text-slate-800">
-            <RotateCw className="h-4 w-4 text-slate-600" />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-3 text-xs shadow-sm">
+          <div className="flex items-center gap-2">
+            <RotateCw className="h-4 w-4 text-[var(--muted-foreground)]" />
             <span>
               Detected <strong>{runCount}</strong> runs/restarts in this log.{" "}
               {activeRunScope === "last"
@@ -502,7 +525,7 @@ export function ResultsPage({
 
       {/* Edge-case notices */}
       {analysis.truncatedStartNotice && (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
             <strong>Log start looks cut off:</strong> This log starts mid-stack trace or was
@@ -512,7 +535,7 @@ export function ResultsPage({
       )}
 
       {analysis.usedLineOrderFallback && (
-        <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-950">
+        <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-950 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-200">
           <Clock className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
             <strong>Line-order fallback active:</strong> Reliable timestamps were not found on
@@ -523,12 +546,12 @@ export function ResultsPage({
 
       {/* Healthy log state */}
       {!analysis.hasFailure ? (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm">
-          <div className="flex items-center gap-2 text-emerald-900">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm dark:border-emerald-800 dark:bg-emerald-950/50">
+          <div className="flex items-center gap-2 text-emerald-900 dark:text-emerald-200">
             <CheckCircle2 className="h-5 w-5" />
             <h1 className="text-lg font-semibold">No failure found</h1>
           </div>
-          <p className="mt-1.5 text-sm text-emerald-800">
+          <p className="mt-1.5 text-sm text-emerald-800 dark:text-emerald-300">
             No fatal or error events were detected in this log.{" "}
             {topPatterns.length > 0
               ? `Found ${topPatterns.length} non-fatal warning pattern(s) below.`
@@ -542,18 +565,16 @@ export function ResultsPage({
             <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-indigo-600" />
-                  <h2 className="text-sm font-semibold text-slate-900">
-                    Plain-English Diagnosis
-                  </h2>
+                  <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                  <h2 className="text-sm font-semibold">Plain-English Diagnosis</h2>
                   {aiState.status === "ready" && (
                     <>
                       <Badge
                         variant="outline"
                         className={
                           aiState.data.source === "ai"
-                            ? "border-indigo-300 bg-indigo-50 text-indigo-900"
-                            : "border-amber-300 bg-amber-50 text-amber-900"
+                            ? "border-indigo-300 bg-indigo-50 text-indigo-900 dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200"
+                            : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
                         }
                       >
                         {aiState.data.source === "ai" ? "Gemini AI" : "Offline Fallback"}
@@ -578,17 +599,25 @@ export function ResultsPage({
               </div>
 
               {aiState.status === "loading" && (
-                <div className="mt-3 flex items-center gap-2 text-xs text-slate-600">
-                  <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-                  <span>
-                    Sending scrubbed shortlist (top {analysis.candidates.length} candidate(s)) for
-                    AI explanation... Deterministic trigger results below are ready.
-                  </span>
+                <div className="mt-3 space-y-1.5 text-xs text-[var(--muted-foreground)]">
+                  <div className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
+                    <span>
+                      Sending scrubbed shortlist (top {analysis.candidates.length} candidate(s)) for
+                      AI explanation... Deterministic trigger results below are ready.
+                    </span>
+                  </div>
+                  {aiSlowWake && (
+                    <div className="text-[11px] text-sky-700 dark:text-sky-300">
+                      Connecting to API server (free-tier instances can take a few seconds to wake
+                      up)...
+                    </div>
+                  )}
                 </div>
               )}
 
               {aiState.status === "error" && (
-                <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
                   AI API unreachable ({aiState.message}). Showing offline rule-based diagnosis below.
                 </div>
               )}
@@ -596,7 +625,7 @@ export function ResultsPage({
               {aiState.status === "ready" && (
                 <div className="mt-3 space-y-3">
                   {aiState.data.source === "fallback" && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
                       AI is unconfigured, over daily budget, or unavailable — served deterministic{" "}
                       <code>knownErrors</code> fallback instead.
                     </div>
@@ -604,17 +633,15 @@ export function ResultsPage({
 
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-semibold text-slate-900">
-                        {aiState.data.diagnosis.headline}
-                      </h3>
+                      <h3 className="text-base font-semibold">{aiState.data.diagnosis.headline}</h3>
                       <Badge className={confidenceBadgeClass(aiState.data.diagnosis.confidence)}>
                         {aiState.data.diagnosis.confidence} confidence
                       </Badge>
                     </div>
-                    <p className="mt-1.5 text-sm text-slate-700">
+                    <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300">
                       {aiState.data.diagnosis.explanation}
                     </p>
-                    <p className="mt-1.5 text-xs text-slate-600">
+                    <p className="mt-1.5 text-xs text-[var(--muted-foreground)]">
                       <strong>Why this is the trigger:</strong>{" "}
                       {aiState.data.diagnosis.whyThisIsTheTrigger}
                     </p>
@@ -622,7 +649,7 @@ export function ResultsPage({
 
                   {aiState.data.diagnosis.evidenceLines.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="text-slate-500">Evidence lines:</span>
+                      <span className="text-[var(--muted-foreground)]">Evidence lines:</span>
                       {aiState.data.diagnosis.evidenceLines.map((ln) => (
                         <Badge key={ln} variant="outline">
                           Line {ln}
@@ -631,15 +658,18 @@ export function ResultsPage({
                     </div>
                   )}
 
-                  <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
-                    <div className="text-xs font-semibold text-slate-700">
+                  <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-3.5">
+                    <div className="text-xs font-semibold">
                       {aiState.data.source === "ai"
                         ? "Suggested fixes (AI-generated, double-check before running)"
                         : "Suggested fixes (Rule-based fallback)"}
                     </div>
-                    <ul className="space-y-2 text-xs text-slate-800">
+                    <ul className="space-y-2 text-xs">
                       {aiState.data.diagnosis.fixes.map((fix, idx) => (
-                        <li key={idx} className="rounded-md border border-slate-200 bg-white p-2.5">
+                        <li
+                          key={idx}
+                          className="rounded-md border border-[var(--border)] bg-[var(--card)] p-2.5"
+                        >
                           <div>{fix.step}</div>
                           {fix.command && (
                             <div className="mt-1.5 flex items-center gap-1.5 rounded bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-slate-100">
@@ -648,7 +678,7 @@ export function ResultsPage({
                             </div>
                           )}
                           {fix.caution && (
-                            <div className="mt-1 text-[11px] text-amber-800">
+                            <div className="mt-1 text-[11px] text-amber-800 dark:text-amber-300">
                               Caution: {fix.caution}
                             </div>
                           )}
@@ -679,26 +709,28 @@ export function ResultsPage({
                       {triggerTime ? ` · ${triggerTime}` : ""} · Score {trigger.score}
                     </span>
                   </div>
-                  <h1 className="pt-1 text-lg font-semibold text-slate-900">
+                  <h1 className="pt-1 text-lg font-semibold">
                     {knownError ? knownError.title : "Primary Failure Trigger"}
                   </h1>
                 </div>
               </div>
 
-              <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono text-xs text-slate-900">
+              <div className="mt-3 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3.5 py-2.5 font-mono text-xs">
                 {trigger.pattern.sample}
               </div>
 
               <ContextLinesBlock candidate={trigger} />
 
               {knownError && (
-                <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                    <Wrench className="h-4 w-4 text-slate-700" />
+                <div className="mt-5 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-4">
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <Wrench className="h-4 w-4 text-[var(--muted-foreground)]" />
                     Offline Rule Reference ({knownError.classKey})
                   </div>
-                  <p className="mt-1.5 text-sm text-slate-700">{knownError.summary}</p>
-                  <p className="mt-1.5 text-xs text-slate-600">
+                  <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300">
+                    {knownError.summary}
+                  </p>
+                  <p className="mt-1.5 text-xs text-[var(--muted-foreground)]">
                     <strong>Common cause:</strong> {knownError.whyItHappens}
                   </p>
                 </div>
@@ -710,19 +742,19 @@ export function ResultsPage({
               <div
                 className={`rounded-xl border p-4 shadow-sm ${
                   analysis.ruleConfidence === "low"
-                    ? "border-amber-300 bg-amber-50/50"
+                    ? "border-amber-300 bg-amber-50/50 dark:border-amber-700 dark:bg-amber-950/30"
                     : "border-[var(--border)] bg-[var(--card)]"
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
                       Runner-Up Candidate
                     </span>
                     <Badge className={severityBadgeClass(runnerUp.pattern.severity)}>
                       {runnerUp.pattern.severity}
                     </Badge>
-                    <span className="text-xs text-slate-600">
+                    <span className="text-xs text-[var(--muted-foreground)]">
                       Line {runnerUp.pattern.firstLine} · Score {runnerUp.score}
                     </span>
                     {analysis.ruleConfidence === "low" && (
@@ -738,7 +770,7 @@ export function ResultsPage({
                     {runnerUpExpanded ? "Hide Context" : "Inspect Context"}
                   </Button>
                 </div>
-                <div className="mt-2 font-mono text-xs text-slate-800">{runnerUp.pattern.sample}</div>
+                <div className="mt-2 font-mono text-xs">{runnerUp.pattern.sample}</div>
                 {runnerUpExpanded && <ContextLinesBlock candidate={runnerUp} />}
               </div>
             )}
@@ -747,18 +779,18 @@ export function ResultsPage({
             {independentSecondaryTrigger && (
               <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
                     Second Independent Trigger
                   </span>
                   <Badge className={severityBadgeClass(independentSecondaryTrigger.pattern.severity)}>
                     {independentSecondaryTrigger.pattern.severity}
                   </Badge>
-                  <span className="text-xs text-slate-600">
+                  <span className="text-xs text-[var(--muted-foreground)]">
                     Line {independentSecondaryTrigger.pattern.firstLine} · Score{" "}
                     {independentSecondaryTrigger.score}
                   </span>
                 </div>
-                <div className="mt-2 font-mono text-xs text-slate-800">
+                <div className="mt-2 font-mono text-xs">
                   {independentSecondaryTrigger.pattern.sample}
                 </div>
               </div>
@@ -769,7 +801,7 @@ export function ResultsPage({
 
       {/* Recharts Error-Spike Timeline */}
       <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
-        <h2 className="mb-3 text-sm font-semibold text-slate-900">Error-Spike Timeline</h2>
+        <h2 className="mb-3 text-sm font-semibold">Error-Spike Timeline</h2>
         <TimelineChart
           timeline={timeline}
           usedLineOrderFallback={analysis.usedLineOrderFallback}
@@ -785,8 +817,8 @@ export function ResultsPage({
             className="flex w-full items-center justify-between text-left"
           >
             <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-slate-600" />
-              <span className="text-sm font-semibold text-slate-900">
+              <Layers className="h-4 w-4 text-[var(--muted-foreground)]" />
+              <span className="text-sm font-semibold">
                 Cascading Symptoms ({cascadeTotalEvents} downstream event
                 {cascadeTotalEvents === 1 ? "" : "s"} in {cascadeGroups.length} group
                 {cascadeGroups.length === 1 ? "" : "s"})
@@ -794,9 +826,9 @@ export function ResultsPage({
             </div>
             {cascadeGroups.length > 0 &&
               (cascadeExpanded ? (
-                <ChevronDown className="h-4 w-4 text-slate-500" />
+                <ChevronDown className="h-4 w-4 text-[var(--muted-foreground)]" />
               ) : (
-                <ChevronRight className="h-4 w-4 text-slate-500" />
+                <ChevronRight className="h-4 w-4 text-[var(--muted-foreground)]" />
               ))}
           </button>
 
@@ -810,16 +842,16 @@ export function ResultsPage({
                 {cascadeGroups.map((group) => (
                   <div
                     key={group.id}
-                    className="rounded-lg border border-[var(--border)] bg-slate-50 p-3 text-xs"
+                    className="rounded-lg border border-[var(--border)] bg-[var(--muted)] p-3 text-xs"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge className={severityBadgeClass(group.severity)}>{group.severity}</Badge>
                       <Badge variant="outline">{group.count}x</Badge>
-                      <span className="text-slate-600">
+                      <span className="text-[var(--muted-foreground)]">
                         Lines {group.firstLine}–{group.lastLine}
                       </span>
                     </div>
-                    <div className="mt-1.5 font-mono text-slate-800">{group.sample}</div>
+                    <div className="mt-1.5 font-mono">{group.sample}</div>
                   </div>
                 ))}
               </div>
@@ -831,7 +863,7 @@ export function ResultsPage({
       {/* Top Clustered Patterns */}
       {topPatterns.length > 0 && (
         <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
-          <h2 className="mb-3 text-sm font-semibold text-slate-900">
+          <h2 className="mb-3 text-sm font-semibold">
             Clustered Error &amp; Warning Patterns ({topPatterns.length})
           </h2>
           <div className="space-y-2">
@@ -844,11 +876,11 @@ export function ResultsPage({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge className={severityBadgeClass(pat.severity)}>{pat.severity}</Badge>
                     {pat.classKey && <Badge variant="outline">{pat.classKey}</Badge>}
-                    <span className="text-slate-500">
+                    <span className="text-[var(--muted-foreground)]">
                       Lines {pat.firstLine}–{pat.lastLine}
                     </span>
                   </div>
-                  <div className="mt-1 break-words font-mono text-slate-800">{pat.signature}</div>
+                  <div className="mt-1 break-words font-mono">{pat.signature}</div>
                 </div>
                 <Badge variant="secondary">{pat.count}x</Badge>
               </div>
