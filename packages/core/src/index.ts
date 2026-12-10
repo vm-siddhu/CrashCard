@@ -20,6 +20,12 @@ export {
   type AnalyzeLogMetaOutput,
   type AnalyzeOptions
 } from "./parse/index.js";
+export {
+  buildExactFingerprintBase,
+  computeTriggerFingerprint,
+  isLowSpecificityError,
+  sha256WebCryptoHex
+} from "./fingerprint.js";
 
 /**
  * Pure Phase 0 helper used to verify that both apps/web and apps/api

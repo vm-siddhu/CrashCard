@@ -7,6 +7,7 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import { analyzeRouter } from "./routes/analyze.js";
 import { cardsRouter } from "./routes/cards.js";
 import { healthRouter } from "./routes/health.js";
+import { memoryRouter } from "./routes/memory.js";
 
 const env = loadEnv();
 const app = express();
@@ -22,6 +23,7 @@ app.use(express.json({ limit: "256kb" }));
 app.use("/api", healthRouter);
 app.use("/api", analyzeRouter);
 app.use("/api", cardsRouter);
+app.use("/api", memoryRouter);
 
 app.use((_req, res) => {
   res.status(404).json({

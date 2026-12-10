@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Link, Route, Routes, useNavigate } from "react-router-dom";
 import { AnalyzePage } from "@/pages/AnalyzePage";
 import { CardPage } from "@/pages/CardPage";
+import { MemoryPage } from "@/pages/MemoryPage";
 import { ResultsPage, type AnalysisViewData } from "@/pages/ResultsPage";
 import { ReviewPage, type ReviewData } from "@/pages/ReviewPage";
 import type { WorkerRequest, WorkerResponse } from "@/workers/analyze.worker";
@@ -195,6 +196,9 @@ function CrashCardShell() {
             <Link to="/results" className="hover:text-slate-900">
               Results
             </Link>
+            <Link to="/memory" className="hover:text-slate-900">
+              Fix Memory
+            </Link>
           </nav>
         </div>
       </header>
@@ -240,6 +244,7 @@ function CrashCardShell() {
             }
           />
           <Route path="/c/:id" element={<CardPage />} />
+          <Route path="/memory" element={<MemoryPage />} />
           <Route
             path="*"
             element={

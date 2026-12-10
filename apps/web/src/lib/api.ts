@@ -1,4 +1,5 @@
-import type { AnalysisResult, CardPayload, Diagnosis } from "@crashcard/core";
+import type { AnalysisResult, CardPayload, Diagnosis, FixMemory } from "@crashcard/core";
+import { getOrCreateDeviceId } from "@/lib/deviceId";
 
 export interface AnalyzeApiResponse {
   source: "ai" | "fallback";
@@ -20,6 +21,20 @@ export interface DebugCardApiResponse {
   createdAt: string;
   expiresAt: string;
   viewCount: number;
+}
+
+export interface MemoryMatchApiResponse {
+  matchType: "exact" | "class" | "none";
+  matches: FixMemory[];
+}
+
+export interface CreateFixMemoryPayload {
+  exactKey: string;
+  classKey: string | null;
+  errorTitle: string;
+  note: string;
+  projectLabel?: string;
+  toolHint?: string;
 }
 
 const DELETE_TOKENS_STORAGE_KEY = "crashcard_delete_tokens";
@@ -236,5 +251,139 @@ export function removeCardDeleteToken(cardId: string): void {
     window.localStorage.setItem(DELETE_TOKENS_STORAGE_KEY, JSON.stringify(current));
   } catch {
     // Ignore storage errors.
+  }
+}
+
+function isFixMemory(value: unknown): value is FixMemory {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value["id"] === "string" &&
+    typeof value["ownerId"] === "string" &&
+    typeof value["exactKey"] === "string" &&
+    typeof value["errorTitle"] === "string" &&
+    typeof value["note"] === "string" &&
+    typeof value["workedCount"] === "number" &&
+    typeof value["failedCount"] === "number" &&
+    typeof value["createdAt"] === "string"
+  );
+}
+
+export async function createFixMemory(input: CreateFixMemoryPayload): Promise<FixMemory> {
+  const response = await fetch(`${API_BASE_URL}/api/memory`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Device-Id": getOrCreateDeviceId()
+    },
+    body: JSON.stringify(input)
+  });
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(extractApiErrorMessage(payload, response.status));
+  }
+  if (!isRecord(payload) || !isFixMemory(payload["memory"])) {
+    throw new Error("Unexpected response shape from POST /api/memory");
+  }
+  return payload["memory"];
+}
+
+export async function matchFixMemories(
+  exactKey: string,
+  classKey: string | null,
+  signal?: AbortSignal
+): Promise<MemoryMatchApiResponse> {
+  const params = new URLSearchParams({ exact: exactKey });
+  if (classKey) {
+    params.set("class", classKey);
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/memory/match?${params.toString()}`, {
+    method: "GET",
+    headers: {
+      "X-Device-Id": getOrCreateDeviceId()
+    },
+    signal
+  });
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(extractApiErrorMessage(payload, response.status));
+  }
+
+  if (
+    !isRecord(payload) ||
+    (payload["matchType"] !== "exact" &&
+      payload["matchType"] !== "class" &&
+      payload["matchType"] !== "none") ||
+    !Array.isArray(payload["matches"])
+  ) {
+    throw new Error("Unexpected response shape from GET /api/memory/match");
+  }
+
+  return {
+    matchType: payload["matchType"],
+    matches: payload["matches"].filter(isFixMemory)
+  };
+}
+
+export async function listFixMemories(signal?: AbortSignal): Promise<FixMemory[]> {
+  const response = await fetch(`${API_BASE_URL}/api/memory`, {
+    method: "GET",
+    headers: {
+      "X-Device-Id": getOrCreateDeviceId()
+    },
+    signal
+  });
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(extractApiErrorMessage(payload, response.status));
+  }
+  if (!isRecord(payload) || !Array.isArray(payload["memories"])) {
+    throw new Error("Unexpected response shape from GET /api/memory");
+  }
+  return payload["memories"].filter(isFixMemory);
+}
+
+export async function sendFixMemoryFeedback(
+  memoryId: string,
+  worked: boolean
+): Promise<FixMemory> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/memory/${encodeURIComponent(memoryId)}/feedback`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Device-Id": getOrCreateDeviceId()
+      },
+      body: JSON.stringify({ worked })
+    }
+  );
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(extractApiErrorMessage(payload, response.status));
+  }
+  if (!isRecord(payload) || !isFixMemory(payload["memory"])) {
+    throw new Error("Unexpected response shape from PATCH /api/memory/:id/feedback");
+  }
+  return payload["memory"];
+}
+
+export async function deleteFixMemory(memoryId: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/memory/${encodeURIComponent(memoryId)}`, {
+    method: "DELETE",
+    headers: {
+      "X-Device-Id": getOrCreateDeviceId()
+    }
+  });
+
+  if (response.status === 404) return;
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(extractApiErrorMessage(payload, response.status));
   }
 }

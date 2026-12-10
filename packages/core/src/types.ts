@@ -89,3 +89,23 @@ export interface CardPayload {
   diagnosis: Diagnosis | null;
   diagnosisSource?: "ai" | "fallback" | "offline";
 }
+
+export interface TriggerFingerprint {
+  exactKey: string;
+  classKey: string | null;
+  isLowSpecificity: boolean;
+}
+
+export interface FixMemory {
+  id: string;
+  ownerId: string;
+  exactKey: string;
+  classKey: string | null;
+  errorTitle: string;
+  note: string;
+  projectLabel: string | null;
+  toolHint: string | null;
+  workedCount: number;
+  failedCount: number;
+  createdAt: string;
+}

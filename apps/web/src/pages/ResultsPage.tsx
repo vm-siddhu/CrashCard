@@ -1,21 +1,26 @@
 import {
+  computeTriggerFingerprint,
   getKnownErrorById,
   type AnalysisResult,
   type CardPayload,
   type Confidence,
   type Diagnosis,
+  type FixMemory,
   type Severity,
-  type TriggerCandidate
+  type TriggerCandidate,
+  type TriggerFingerprint
 } from "@crashcard/core";
 import {
   AlertTriangle,
   ArrowLeft,
+  BookmarkCheck,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
   Copy,
+  History,
   Layers,
   Loader2,
   RefreshCw,
@@ -23,15 +28,25 @@ import {
   Share2,
   Sparkles,
   Terminal,
+  ThumbsDown,
+  ThumbsUp,
   Wrench
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ResolveModal } from "@/components/ResolveModal";
 import { ShareCardModal } from "@/components/ShareCardModal";
 import { TimelineChart } from "@/components/TimelineChart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { requestAiDiagnosis, type AnalyzeApiResponse } from "@/lib/api";
+import {
+  matchFixMemories,
+  requestAiDiagnosis,
+  sendFixMemoryFeedback,
+  type AnalyzeApiResponse,
+  type MemoryMatchApiResponse
+} from "@/lib/api";
+import { formatRelativeAge } from "@/lib/deviceId";
 import { formatCardAsMarkdown } from "@/lib/markdown";
 
 export interface AnalysisViewData {
@@ -111,7 +126,13 @@ export function ResultsPage({
   const [aiState, setAiState] = useState<AiFetchState>({ status: "idle" });
   const [aiRetryNonce, setAiRetryNonce] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
+  const [resolveOpen, setResolveOpen] = useState(false);
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
+  const [fingerprint, setFingerprint] = useState<TriggerFingerprint | null>(null);
+  const [memoryMatch, setMemoryMatch] = useState<MemoryMatchApiResponse | null>(null);
+  const [feedbackGivenId, setFeedbackGivenId] = useState<string | null>(null);
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [resolvedSavedBanner, setResolvedSavedBanner] = useState(false);
 
   const runAiLookup = useCallback((analysis: AnalysisResult, signal?: AbortSignal) => {
     setAiState({ status: "loading" });
@@ -139,6 +160,42 @@ export function ResultsPage({
     runAiLookup(analysisData.analysis, controller.signal);
     return () => controller.abort();
   }, [analysisData, aiRetryNonce, runAiLookup]);
+
+  useEffect(() => {
+    const trig = analysisData?.analysis.trigger;
+    setMemoryMatch(null);
+    setFeedbackGivenId(null);
+    setResolvedSavedBanner(false);
+
+    if (!analysisData?.analysis.hasFailure || !trig) {
+      setFingerprint(null);
+      return;
+    }
+
+    let cancelled = false;
+    const controller = new AbortController();
+
+    computeTriggerFingerprint(trig.pattern)
+      .then((fp) => {
+        if (cancelled) return;
+        setFingerprint(fp);
+        if (fp.isLowSpecificity) return;
+
+        return matchFixMemories(fp.exactKey, fp.classKey, controller.signal).then((matched) => {
+          if (!cancelled && !controller.signal.aborted) {
+            setMemoryMatch(matched);
+          }
+        });
+      })
+      .catch(() => {
+        // Fix Memory lookup is non-blocking; ignore offline/unconfigured API errors here.
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [analysisData]);
 
   if (!analysisData) {
     return (
@@ -269,6 +326,17 @@ export function ResultsPage({
                 <Share2 className="h-3.5 w-3.5" />
                 Share Debug Card
               </Button>
+              {fingerprint && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setResolveOpen(true)}
+                >
+                  <BookmarkCheck className="h-3.5 w-3.5" />
+                  Mark Resolved
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -281,6 +349,120 @@ export function ResultsPage({
           redactionSummary={redactionCounts}
           onClose={() => setShareOpen(false)}
         />
+      )}
+
+      {fingerprint && trigger && (
+        <ResolveModal
+          isOpen={resolveOpen}
+          fingerprint={fingerprint}
+          errorTitle={
+            shareDiagnosis?.headline ?? knownError?.title ?? trigger.pattern.signature.slice(0, 120)
+          }
+          toolHint={analysis.toolHint}
+          onClose={() => setResolveOpen(false)}
+          onSaved={(saved: FixMemory) => {
+            setResolvedSavedBanner(true);
+            if (!fingerprint.isLowSpecificity) {
+              setMemoryMatch({ matchType: "exact", matches: [saved] });
+              setFeedbackGivenId(null);
+            }
+          }}
+        />
+      )}
+
+      {resolvedSavedBanner && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
+          <div className="flex items-center gap-2">
+            <BookmarkCheck className="h-4 w-4 shrink-0" />
+            <span>Saved fix note to your local device Fix Memory.</span>
+          </div>
+          <Link to="/memory" className="font-medium underline hover:no-underline">
+            View Fix Memory
+          </Link>
+        </div>
+      )}
+
+      {/* Fix Memory Match Banner */}
+      {memoryMatch && memoryMatch.matchType !== "none" && memoryMatch.matches[0] && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 p-4 shadow-sm">
+          {(() => {
+            const topMatch = memoryMatch.matches[0];
+            if (!topMatch) return null;
+            const ageText = formatRelativeAge(topMatch.createdAt);
+            const projectPart = topMatch.projectLabel ? ` in ${topMatch.projectLabel}` : "";
+            const alreadyVoted = feedbackGivenId === topMatch.id;
+
+            return (
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <History className="h-4 w-4 text-indigo-700" />
+                    <span className="text-xs font-semibold uppercase tracking-wide text-indigo-900">
+                      Fix Memory Match
+                    </span>
+                    <Badge variant="outline" className="border-indigo-300 bg-white text-indigo-900">
+                      {memoryMatch.matchType === "exact"
+                        ? "Exact fingerprint"
+                        : `Same error class (${topMatch.classKey ?? "class"})`}
+                    </Badge>
+                    <span className="text-xs text-indigo-700">
+                      Worked: {topMatch.workedCount} · Didn&rsquo;t work: {topMatch.failedCount}
+                    </span>
+                  </div>
+                  <p className="text-sm font-medium text-slate-900">
+                    You hit this {ageText}
+                    {projectPart}: &ldquo;{topMatch.note}&rdquo;
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={feedbackBusy || alreadyVoted}
+                    className="border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50"
+                    onClick={() => {
+                      setFeedbackBusy(true);
+                      void sendFixMemoryFeedback(topMatch.id, true)
+                        .then((updated) => {
+                          setMemoryMatch((prev) =>
+                            prev ? { ...prev, matches: [updated, ...prev.matches.slice(1)] } : prev
+                          );
+                          setFeedbackGivenId(updated.id);
+                        })
+                        .finally(() => setFeedbackBusy(false));
+                    }}
+                  >
+                    <ThumbsUp className="h-3.5 w-3.5" />
+                    {alreadyVoted ? "Feedback saved" : "Worked again"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={feedbackBusy || alreadyVoted}
+                    className="border-rose-300 bg-white text-rose-800 hover:bg-rose-50"
+                    onClick={() => {
+                      setFeedbackBusy(true);
+                      void sendFixMemoryFeedback(topMatch.id, false)
+                        .then((updated) => {
+                          setMemoryMatch((prev) =>
+                            prev ? { ...prev, matches: [updated, ...prev.matches.slice(1)] } : prev
+                          );
+                          setFeedbackGivenId(updated.id);
+                        })
+                        .finally(() => setFeedbackBusy(false));
+                    }}
+                  >
+                    <ThumbsDown className="h-3.5 w-3.5" />
+                    Didn&rsquo;t work
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
       )}
 
       {/* Multi-run toggle */}
