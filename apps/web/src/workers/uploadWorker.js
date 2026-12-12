@@ -68,17 +68,17 @@ async function gzipText(text) {
   return new Response(stream).blob();
 }
 
-async function uploadPartWithRetry(signedUrl, gzippedBlob) {
-  const delays = [500, 1500, 3000];
+export async function uploadPartWithRetry(signedUrl, gzippedBlob, fetchFn = fetch) {
+  const delays = [100, 200, 300];
   let lastStatus = 0;
   for (let attempt = 0; attempt <= delays.length; attempt += 1) {
     try {
-      const res = await fetch(signedUrl, {
+      const res = await fetchFn(signedUrl, {
         method: "PUT",
         headers: { "Content-Type": "application/gzip" },
         body: gzippedBlob
       });
-      if (res.ok) return;
+      if (res.ok) return attempt + 1;
       lastStatus = res.status;
     } catch {
       lastStatus = 0;
@@ -90,7 +90,8 @@ async function uploadPartWithRetry(signedUrl, gzippedBlob) {
   throw new Error(`Part upload failed after retries (status ${lastStatus || "network"}).`);
 }
 
-self.onmessage = async (event) => {
+if (typeof self !== "undefined") {
+  self.onmessage = async (event) => {
   const msg = event.data || {};
   try {
     if (msg.type === "SCAN") {
@@ -131,4 +132,5 @@ self.onmessage = async (event) => {
       message: err instanceof Error ? err.message : "Upload worker failed."
     });
   }
-};
+  };
+}
