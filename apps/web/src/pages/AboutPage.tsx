@@ -14,7 +14,7 @@ export function AboutPage() {
           CrashCard hides secrets in your browser before logs leave your machine, separates root-cause triggers from cascades, links deploys with real evidence, and clusters live project errors in background queues.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Link to="/try"><Button type="button" size="sm">Try Without Sign-In</Button></Link>
+          <Link to="/triage"><Button type="button" size="sm">Open Triage Workbench</Button></Link>
           <Link to="/benchmarks"><Button type="button" size="sm" variant="outline">View Benchmarks</Button></Link>
         </div>
       </div>
@@ -31,10 +31,10 @@ export function AboutPage() {
               In-Browser Web Workers
             </h3>
             <ul className="mt-2 space-y-1.5 text-xs text-[var(--muted-foreground)]">
-              <li>• Raw pasted or dropped logs on /try stay strictly in browser memory.</li>
+              <li>• Raw pasted or dropped logs up to 2 MB stay strictly in browser memory.</li>
               <li>• 3-layer secret &amp; PII scrubber + interactive unmask/mask overrides.</li>
               <li>• Multi-line stack grouping, Domino trigger scoring, and timeline bucketing.</li>
-              <li>• Large files on /upload stream via file.stream(), split on newlines keeping private key blocks together, scrub, gzip, and PUT directly to signed URLs.</li>
+              <li>• Large files (&gt; 2 MB) stream via file.stream(), split on newlines keeping private key blocks together, scrub, gzip, and PUT directly to signed URLs.</li>
             </ul>
           </div>
 
@@ -79,7 +79,7 @@ export function AboutPage() {
             Cards, Memory &amp; Isolation
           </div>
           <p className="mt-2 text-xs leading-relaxed text-[var(--muted-foreground)]">
-            All project, incident, and upload tables enforce Supabase RLS plus API membership checks. Anonymous Fix Memory stays scoped to your browser UUID (X-Device-Id) with JSON export.
+            All project, incident, and upload tables enforce Supabase RLS plus API membership checks. Anonymous Fix Memory stays scoped to this browser with one-click JSON export.
           </p>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { BarChart3, Loader2 } from "lucide-react";
+import { BarChart3 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const API_BASE_URL = (
@@ -86,8 +86,9 @@ export function BenchmarksPage() {
       </div>
 
       {state.loading && (
-        <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 text-sm text-[var(--muted-foreground)]">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading benchmark results...
+        <div className="space-y-3">
+          <div className="h-12 animate-pulse rounded-xl border border-[var(--border)] bg-[var(--card)]" />
+          <div className="h-36 animate-pulse rounded-xl border border-[var(--border)] bg-[var(--card)]" />
         </div>
       )}
 

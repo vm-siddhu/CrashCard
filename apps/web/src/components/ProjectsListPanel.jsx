@@ -1,4 +1,4 @@
-import { FolderPlus, Loader2 } from "lucide-react";
+import { FolderPlus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -48,9 +48,9 @@ export function ProjectsListPanel({
       )}
 
       {isLoading ? (
-        <div className="flex items-center gap-2 py-3 text-xs text-[var(--muted-foreground)]">
-          <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" />
-          Loading projects...
+        <div className="space-y-2 py-1">
+          <div className="h-9 animate-pulse rounded-md bg-[var(--muted)]" />
+          <div className="h-9 animate-pulse rounded-md bg-[var(--muted)]" />
         </div>
       ) : projects.length === 0 ? (
         <p className="rounded-lg border border-dashed border-[var(--border)] p-4 text-xs text-[var(--muted-foreground)]">

@@ -1,84 +1,83 @@
-import { ArrowRight, Loader2, ShieldCheck, Terminal } from "lucide-react";
+import { ArrowRight, Play, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { SampleIncidentPreview } from "@/components/SampleIncidentPreview";
 import { Button } from "@/components/ui/button";
-import { ALL_SAMPLES } from "@/lib/samples";
 
-export function HomePage({ isBusy, onOpenSample }) {
-  const defaultSample = ALL_SAMPLES[0];
-
-  function handleSeeSample() {
-    if (!defaultSample) return;
-    onOpenSample(defaultSample.content);
-  }
-
+export function HomePage() {
   return (
-    <section className="space-y-8 py-2">
-      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-6">
+    <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-6xl flex-col justify-between px-4 py-10 sm:px-6">
+      <section className="grid grid-cols-1 items-center gap-10 py-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-xs font-medium text-[var(--muted-foreground)]">
             <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
-            Secrets masked in your browser before analysis
+            Local-first scrubbing active before any log leaves your browser
           </div>
 
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl sm:leading-[1.1]">
             Find what broke first, without leaking secrets.
           </h1>
 
-          <p className="text-base leading-relaxed text-[var(--muted-foreground)]">
-            When production breaks, CrashCard shows what broke first, what changed just before, and
-            how your team fixed it last time.
+          <p className="max-w-xl text-base leading-relaxed text-[var(--muted-foreground)]">
+            Paste crash logs or stream production errors. CrashCard strips API keys and DSNs in your browser, separates the initial trigger from noisy cascades, and recalls how you fixed it last time.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Button
-              type="button"
-              disabled={isBusy}
-              onClick={handleSeeSample}
-              className="bg-[var(--accent)] text-[var(--accent-foreground)] hover:opacity-90"
-            >
-              {isBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
+            <Link to="/triage">
+              <Button
+                type="button"
+                className="bg-[var(--accent)] text-[var(--accent-foreground)] hover:opacity-90"
+              >
+                Open Workbench
                 <ArrowRight className="h-4 w-4" />
-              )}
-              See a sample incident
-            </Button>
+              </Button>
+            </Link>
 
-            <Link to="/try">
+            <Link to="/triage?sample=postgres">
               <Button type="button" variant="outline">
-                <Terminal className="h-4 w-4" />
-                Paste your own log
+                <Play className="h-3.5 w-3.5" />
+                Try Sample Incident
               </Button>
             </Link>
           </div>
 
-          <dl className="grid grid-cols-1 gap-3 border-t border-[var(--border)] pt-5 text-sm sm:grid-cols-3">
+          <dl className="grid grid-cols-1 gap-4 border-t border-[var(--border)] pt-6 text-sm sm:grid-cols-3">
             <div>
-              <dt className="font-medium">1. Local scrubbing</dt>
-              <dd className="mt-0.5 text-xs text-[var(--muted-foreground)]">
-                API keys, tokens, and DSNs are masked inside a browser worker.
+              <dt className="font-medium">In-browser privacy</dt>
+              <dd className="mt-1 text-xs text-[var(--muted-foreground)]">
+                3-layer scrubbing inside a Web Worker before AI or upload.
               </dd>
             </div>
             <div>
-              <dt className="font-medium">2. Root vs. cascade</dt>
-              <dd className="mt-0.5 text-xs text-[var(--muted-foreground)]">
-                Separates the initial trigger from noisy downstream symptoms.
+              <dt className="font-medium">Root vs. cascade</dt>
+              <dd className="mt-1 text-xs text-[var(--muted-foreground)]">
+                Pinpoints the earliest root trigger and collapses symptoms.
               </dd>
             </div>
             <div>
-              <dt className="font-medium">3. Offline fallback</dt>
-              <dd className="mt-0.5 text-xs text-[var(--muted-foreground)]">
-                Rules work even when AI is offline or rate-limited.
+              <dt className="font-medium">Offline + team inbox</dt>
+              <dd className="mt-1 text-xs text-[var(--muted-foreground)]">
+                Deterministic rules work with AI off, plus live project queues.
               </dd>
             </div>
           </dl>
         </div>
 
         <div className="lg:col-span-6">
-          <SampleIncidentPreview isBusy={isBusy} onSeeSample={handleSeeSample} />
+          <SampleIncidentPreview />
         </div>
-      </div>
-    </section>
+      </section>
+
+      <footer className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border)] pt-6 text-xs text-[var(--muted-foreground)]">
+        <span>CrashCard — Privacy-first crash triage &amp; incident inbox</span>
+        <div className="flex items-center gap-5">
+          <Link to="/about" className="hover:text-[var(--foreground)]">
+            About &amp; Privacy
+          </Link>
+          <Link to="/benchmarks" className="hover:text-[var(--foreground)]">
+            Benchmarks
+          </Link>
+        </div>
+      </footer>
+    </div>
   );
 }
