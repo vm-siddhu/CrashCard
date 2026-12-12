@@ -56,11 +56,10 @@ npm install
 ```
 
 ### 2. Configure Environment Variables
-Copy `.env.example` into `apps/api/.env` and `apps/web/.env`:
-* `apps/api/.env`: `PORT`, `CORS_ORIGIN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_DAILY_GLOBAL_LIMIT`, `AI_DAILY_IP_LIMIT`, `CLEANUP_SECRET`
-* `apps/web/.env`: `VITE_API_BASE_URL`
+Copy `.env.example` into a root `.env` file (and optionally `apps/api/.env` for local non-Docker scripts):
+* Root `.env`: `PORT`, `CORS_ORIGIN`, `VITE_API_BASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_DAILY_GLOBAL_LIMIT`, `AI_DAILY_IP_LIMIT`, `CLEANUP_SECRET`, `RUN_WORKER`, `MAX_UPLOAD_MB`
 
-Ensure your Supabase Postgres database has the `debug_cards` and `fix_memories` tables created with Row Level Security (RLS) enabled and zero public policies so only the API's `SUPABASE_SERVICE_ROLE_KEY` can access them.
+Apply the SQL migrations in `apps/api/src/db/migrations/` in numeric order (`001_projects_and_keys.sql`, `002_events_and_incidents.sql`, `003_pgboss_and_releases.sql`) in your Supabase SQL Editor before starting the API and worker.
 
 ### 3. Run Locally
 ```bash

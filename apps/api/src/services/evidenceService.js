@@ -93,9 +93,9 @@ export function buildIncidentEvidence({ incident, events, release, surroundingEv
   });
 
   let strength = "not enough evidence";
-  if (hasFileMatch || (Boolean(known) && (isEarliest || hasSharedReq))) {
+  if (hasFileMatch || hasSharedReq) {
     strength = "strong";
-  } else if ((afterRelease && (known || hasSharedReq || isEarliest)) || Boolean(known) || hasSharedReq) {
+  } else if (known || isEarliest) {
     strength = "some";
   }
 

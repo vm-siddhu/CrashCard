@@ -13,6 +13,8 @@ function strengthBadgeClass(strength) {
 export function IncidentEvidenceCard({ release, evidence }) {
   const strength = evidence?.strength || "not enough evidence";
   const items = evidence?.items || [];
+  const hasChangedFileMatch = items.some((i) => i.kind === "changed_file" && i.matched);
+  const releasePrefix = hasChangedFileMatch ? "Matched release:" : "Latest release before this error:";
 
   return (
     <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
@@ -28,7 +30,7 @@ export function IncidentEvidenceCard({ release, evidence }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <GitCommitHorizontal className="h-4 w-4 text-[var(--accent)]" />
-              Release {release.version}
+              {releasePrefix} {release.version}
               {release.commitSha ? ` (${release.commitSha.slice(0, 8)})` : ""}
             </span>
             <span className="text-[var(--muted-foreground)]">

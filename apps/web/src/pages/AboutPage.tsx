@@ -107,13 +107,13 @@ export function AboutPage() {
         </div>
       </div>
 
-      {/* Honest Limits & v1 Scope */}
-      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-6 shadow-sm dark:border-amber-800 dark:bg-amber-950/30">
-        <div className="flex items-center gap-2 text-sm font-semibold text-amber-950 dark:text-amber-200">
-          <ShieldAlert className="h-4 w-4" />
-          Honest Limitations &amp; v1 Scope
+      {/* Current Scope & Exclusions */}
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
+        <div className="flex items-center gap-2 text-sm font-semibold">
+          <ShieldAlert className="h-4 w-4 text-[var(--accent)]" />
+          Current Scope &amp; Exclusions
         </div>
-        <ul className="mt-3 space-y-1.5 text-xs leading-relaxed text-amber-950 dark:text-amber-100">
+        <ul className="mt-3 space-y-1.5 text-xs leading-relaxed text-[var(--muted-foreground)]">
           <li>
             • <strong>Not a 100% guarantee:</strong> Automated pattern and entropy checks cannot
             catch every proprietary token format or custom secret. Always inspect the Review screen
@@ -126,13 +126,12 @@ export function AboutPage() {
             <code>DROP</code>). Always review suggested commands before running them.
           </li>
           <li>
-            • <strong>Intentionally excluded in v1:</strong> User accounts/login, team workspaces,
-            Slack/Discord bots, live log streaming, phone-number masking, Dockerfiles, automated
-            test suites, CI/CD pipelines, Redux, Prisma, and AWS SDKs.
+            • <strong>Intentionally excluded:</strong> Automated test frameworks, Redux, Prisma,
+            AWS SDKs, Kafka, Redis, phone-number masking, and billing/Stripe tiers.
           </li>
           <li>
-            • <strong>Planned next steps:</strong> Working-vs-Broken log diff mode, automated unit
-            and end-to-end test suites over <code>@crashcard/core</code>, and container deployment.
+            • <strong>Architecture:</strong> Containerized with Docker Compose (API, background
+            pg-boss worker, and Nginx web) backed by Supabase Postgres, Auth, and Storage.
           </li>
         </ul>
       </div>

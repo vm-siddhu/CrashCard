@@ -55,6 +55,19 @@ export async function findReleaseForEvent(env, projectId, version, occurredAt) {
   return data?.id || null;
 }
 
+export async function listReleasesForProject(env, projectId) {
+  const supabase = getSupabaseAdminClient(env);
+  const { data, error } = await supabase
+    .from("releases")
+    .select("id, version, deployed_at")
+    .eq("project_id", projectId)
+    .order("deployed_at", { ascending: false })
+    .limit(50);
+
+  if (error) return [];
+  return data || [];
+}
+
 export async function getIncidentRelease(env, projectId, releaseId, beforeIso) {
   const supabase = getSupabaseAdminClient(env);
   if (releaseId) {
