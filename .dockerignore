@@ -1,0 +1,28 @@
+node_modules
+**/node_modules
+dist
+**/dist
+build
+**/build
+.git
+.gitignore
+
+# Secrets and local environment files must never enter an image
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+
+# Local logs and scratch outputs
+*.log
+**/*.log
+!samples/*.log
+
+# Non-runtime directories
+.github
+bench
+scripts
+.UPGRADE.md
+UPGRADE_SPEC.md
+README.md

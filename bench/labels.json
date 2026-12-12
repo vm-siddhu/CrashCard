@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "description": "Benchmark label registry. Put real logs in bench/cases/ and list them here before inspecting outputs. Set split to 'tune' (first 30) or 'eval' (remaining 50). Entries with example: true are excluded from all counts and results.json.",
+  "cases": [
+    {
+      "id": "example-template-do-not-count",
+      "example": true,
+      "split": "eval",
+      "file": "example-oom.log",
+      "trueTriggerLine": 3,
+      "trueCauseKeywords": [
+        "heap out of memory",
+        "allocation failed"
+      ],
+      "notes": "Format example only. Excluded from benchmark evaluation and results.json."
+    }
+  ]
+}

@@ -11,6 +11,11 @@ export default tseslint.config(
   {
     languageOptions: {
       ecmaVersion: 2022,
+      parserOptions: {
+        ecmaFeatures: {
+          jsx: true
+        }
+      },
       globals: {
         ...globals.browser,
         ...globals.node

@@ -8,6 +8,7 @@ const emptyToUndefined = (value: unknown): unknown => {
 };
 
 const envSchema = z.object({
+  NODE_ENV: z.string().min(1).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   CORS_ORIGIN: z.string().min(1).default("http://localhost:5173"),
   SUPABASE_URL: z.preprocess(emptyToUndefined, z.string().min(1).optional()),

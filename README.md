@@ -44,7 +44,7 @@ CrashCard is a privacy-first crash log triage tool for students, hackathon teams
 * **Frontend:** React 19, Vite, Tailwind CSS v4, shadcn/ui primitives, React Router, Recharts.
 * **Backend:** Node.js, Express, `tsx`, Zod, `helmet`, `cors`, `express-rate-limit`.
 * **Database & AI:** Supabase Postgres (`@supabase/supabase-js` in `apps/api` only), Google Gemini (`@google/genai`, default `gemini-3.5-flash-lite`).
-* **Testing & CI:** Vitest + Supertest (`npm test`), ESLint + TypeScript checks, and GitHub Actions (`.github/workflows/ci.yml`).
+* **Checks & CI:** ESLint + TypeScript checks, web production build, Docker builds, and GitHub Actions (`.github/workflows/ci.yml`).
 
 ---
 
@@ -71,11 +71,10 @@ npm run dev:api
 npm run dev:web
 ```
 
-### 4. Verification, Tests & CLI Benchmark
+### 4. Verification & CLI Benchmark
 ```bash
 npm run typecheck
 npm run lint
-npm test
 npm run build:web
 npm run play -- samples/01-postgres-refused.log
 npm run play -- --benchmark
