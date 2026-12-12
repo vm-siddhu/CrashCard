@@ -7,8 +7,11 @@ import { authRouter } from "./routes/auth.js";
 import { analyzeRouter } from "./routes/analyze.js";
 import { cardsRouter } from "./routes/cards.js";
 import { healthRouter } from "./routes/health.js";
+import { incidentsRouter } from "./routes/incidents.js";
+import { ingestRouter } from "./routes/ingest.js";
 import { memoryRouter } from "./routes/memory.js";
 import { projectsRouter } from "./routes/projects.js";
+import { releasesRouter } from "./routes/releases.js";
 
 export function createApp(): express.Express {
   const env = loadEnv();
@@ -32,6 +35,9 @@ export function createApp(): express.Express {
   app.use("/api", memoryRouter);
   app.use("/api/auth", authRouter);
   app.use("/api/projects", projectsRouter);
+  app.use("/api/ingest", ingestRouter);
+  app.use("/api/ingest", releasesRouter);
+  app.use("/api", incidentsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({

@@ -17,7 +17,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "play": "tsx scripts/play.ts",
-    "bench": "tsx --env-file-if-exists=apps/api/.env bench/run.js"
+    "bench": "tsx --env-file-if-exists=apps/api/.env bench/run.js",
+    "send:burst": "tsx --env-file-if-exists=.env scripts/send-burst.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",
