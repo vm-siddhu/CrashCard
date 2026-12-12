@@ -1,4 +1,20 @@
-import type { CardPayload } from "@crashcard/core";
+import type { CardPayload, PatternSummary } from "@crashcard/core";
+
+export function formatLineSpan(group: Pick<PatternSummary, "firstLine" | "lastLine" | "lineNumbers">): string {
+  const nums = group.lineNumbers && group.lineNumbers.length > 0
+    ? Array.from(new Set(group.lineNumbers)).sort((a, b) => a - b)
+    : [];
+  if (nums.length === 1) return `line ${nums[0]}`;
+  if (nums.length > 1) {
+    const isContiguous = nums[nums.length - 1]! - nums[0]! + 1 === nums.length;
+    if (isContiguous) return `lines ${nums[0]}-${nums[nums.length - 1]}`;
+    if (nums.length <= 6) return `lines ${nums.join(", ")}`;
+    return `lines ${nums.slice(0, 5).join(", ")} (+${nums.length - 5} more)`;
+  }
+  return group.firstLine === group.lastLine
+    ? `line ${group.firstLine}`
+    : `lines ${group.firstLine}-${group.lastLine}`;
+}
 
 export function formatRedactionBadgeText(counts: Record<string, number>): string {
   const entries = Object.entries(counts).filter(([, count]) => count > 0);
@@ -63,7 +79,7 @@ export function formatCardAsMarkdown(
       `## Cascading Symptoms (${payload.cascadeTotalEvents} event(s) in ${payload.cascadeGroups.length} group(s))`
     );
     for (const group of payload.cascadeGroups) {
-      lines.push(`- ${group.severity} (${group.count}x, lines ${group.firstLine}-${group.lastLine}): ${group.sample}`);
+      lines.push(`- ${group.severity} (${group.count}x, ${formatLineSpan(group)}): ${group.sample}`);
     }
     lines.push("");
   }
@@ -91,7 +107,7 @@ export function formatForAiAgent(payload: CardPayload): string {
   if (payload.cascadeTotalEvents > 0) {
     lines.push("", `Related Errors Collapsed (${payload.cascadeTotalEvents} event(s)):`);
     for (const group of payload.cascadeGroups.slice(0, 5)) {
-      lines.push(`- ${group.severity} x${group.count} (lines ${group.firstLine}-${group.lastLine}): ${group.sample}`);
+      lines.push(`- ${group.severity} x${group.count} (${formatLineSpan(group)}): ${group.sample}`);
     }
   }
   lines.push("", "Diagnose this issue and propose the minimal code fix.");

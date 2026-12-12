@@ -21,7 +21,7 @@ export function SampleIncidentPreview() {
 
       <div className="mt-4 rounded-lg border border-zinc-800 bg-zinc-950 p-3.5 font-mono text-xs text-zinc-200">
         <div className="text-zinc-400">
-          Line 4: Connecting to postgres://app:[DB_URL_1]@127.0.0.1:5432/prod
+          Line 4: Connecting to postgres://app:[DB_URL_1]@[IP_1]:5432/prod
         </div>
         <div className="mt-1.5 border-l-2 border-red-500 pl-2 text-red-200">
           Line 6: ERROR connect ECONNREFUSED 127.0.0.1:5432

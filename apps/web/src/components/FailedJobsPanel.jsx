@@ -101,35 +101,31 @@ export function FailedJobsPanel({
             <Terminal className="h-4 w-4 text-[var(--accent)]" />
             <h2>Setup steps &amp; test event</h2>
           </div>
-          <div className="flex gap-1 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-0.5 text-[11px]">
-            {SNIPPET_TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveLang(t.id)}
-                className={`rounded px-2 py-1 font-medium ${
-                  activeLang === t.id ? "bg-[var(--card)] text-[var(--foreground)] shadow-sm" : "text-[var(--muted-foreground)]"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex gap-1 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-0.5 text-[11px]">
+              {SNIPPET_TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveLang(t.id)}
+                  className={`rounded px-2 py-1 font-medium ${
+                    activeLang === t.id ? "bg-[var(--card)] text-[var(--foreground)] shadow-sm" : "text-[var(--muted-foreground)]"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <Button type="button" size="sm" variant="outline" onClick={handleCopySnippet}>
+              {copiedSnippet ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copiedSnippet ? "Copied" : "Copy"}
+            </Button>
           </div>
         </div>
 
-        <div className="relative mt-2.5">
-          <pre className="overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 pr-20 font-mono text-xs text-zinc-200">
-            {currentCode}
-          </pre>
-          <button
-            type="button"
-            onClick={handleCopySnippet}
-            className="absolute right-2 top-2 inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-200 hover:border-[var(--accent)]"
-          >
-            {copiedSnippet ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-            {copiedSnippet ? "Copied" : "Copy"}
-          </button>
-        </div>
+        <pre className="mt-2.5 overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-zinc-200">
+          {currentCode}
+        </pre>
 
         <form onSubmit={handleSendTest} className="mt-3 flex flex-wrap items-center gap-2">
           <input

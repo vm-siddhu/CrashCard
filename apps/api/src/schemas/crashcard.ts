@@ -8,6 +8,7 @@ export const PatternSummarySchema = z.object({
   count: z.number().int().positive(),
   firstLine: z.number().int().positive(),
   lastLine: z.number().int().positive(),
+  lineNumbers: z.array(z.number().int().positive()).max(50).optional(),
   firstTimestamp: z.number().optional(),
   sample: z.string().min(1).max(400)
 });

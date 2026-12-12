@@ -42,6 +42,7 @@ export function TriageResultsView({
   }, [analysisData]);
 
   const handleFeedback = useCallback(async (id, worked) => {
+    setFeedbackState({ id, status: "saving", worked });
     try {
       await sendFixMemoryFeedback(id, worked);
       setFeedbackState({ id, status: "saved", worked });
@@ -119,11 +120,27 @@ export function TriageResultsView({
               </span>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" size="sm" variant="outline" onClick={() => handleFeedback(memoryMatch.matches[0].id, true)}>
-                  Worked
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={feedbackState?.id === memoryMatch.matches[0].id && feedbackState.status === "saving"}
+                  onClick={() => handleFeedback(memoryMatch.matches[0].id, true)}
+                >
+                  {feedbackState?.id === memoryMatch.matches[0].id && feedbackState.status === "saving" && feedbackState.worked
+                    ? "Saving..."
+                    : "Worked"}
                 </Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => handleFeedback(memoryMatch.matches[0].id, false)}>
-                  Didn&apos;t work
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={feedbackState?.id === memoryMatch.matches[0].id && feedbackState.status === "saving"}
+                  onClick={() => handleFeedback(memoryMatch.matches[0].id, false)}
+                >
+                  {feedbackState?.id === memoryMatch.matches[0].id && feedbackState.status === "saving" && !feedbackState.worked
+                    ? "Saving..."
+                    : "Didn't work"}
                 </Button>
               </div>
             )}

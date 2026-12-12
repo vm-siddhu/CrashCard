@@ -166,7 +166,7 @@ export function ResolveModal({
                   Saving...
                 </>
               ) : (
-                "Save to Fix Memory"
+                "Save to Fix Playbook"
               )}
             </Button>
           </div>

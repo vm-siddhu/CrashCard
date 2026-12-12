@@ -1,10 +1,12 @@
 import { Check, Copy, KeyRound, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { formatProjectLabel } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { copyTextToClipboard } from "@/lib/markdown";
 
 export function ProjectKeysPanel({
   project,
+  projects,
   keys,
   isLoading,
   isMutating,
@@ -41,7 +43,9 @@ export function ProjectKeysPanel({
     <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold">{project.name} — API Keys</h2>
+          <h2 className="text-base font-semibold">
+            {formatProjectLabel(project, projects || [project])} — API Keys
+          </h2>
           <p className="text-xs text-[var(--muted-foreground)]">
             Keys are hashed before saving. Copy a new key right away — it is shown once.
           </p>

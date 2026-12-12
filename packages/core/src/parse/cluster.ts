@@ -23,6 +23,13 @@ export function clusterEvents(events: readonly LogEvent[]): PatternCluster[] {
     if (existing) {
       existing.summary.count += 1;
       existing.summary.lastLine = event.lastLine;
+      if (
+        existing.summary.lineNumbers &&
+        existing.summary.lineNumbers.length < 50 &&
+        !existing.summary.lineNumbers.includes(event.firstLine)
+      ) {
+        existing.summary.lineNumbers.push(event.firstLine);
+      }
       if (existing.summary.firstTimestamp === undefined && event.timestamp !== undefined) {
         existing.summary.firstTimestamp = event.timestamp;
       }
@@ -41,6 +48,7 @@ export function clusterEvents(events: readonly LogEvent[]): PatternCluster[] {
           count: 1,
           firstLine: event.firstLine,
           lastLine: event.lastLine,
+          lineNumbers: [event.firstLine],
           firstTimestamp: event.timestamp,
           sample: event.headline.slice(0, 260)
         },

@@ -58,6 +58,7 @@ export function SettingsPage() {
             <>
               <ProjectKeysPanel
                 project={activeProject}
+                projects={projects}
                 keys={keys}
                 isLoading={keysLoading}
                 isMutating={keysMutating}

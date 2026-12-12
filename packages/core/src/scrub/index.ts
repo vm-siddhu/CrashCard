@@ -74,7 +74,7 @@ function collectLayerACandidates(text: string): CandidateRange[] {
         end: start + rawValue.length,
         category: rule.category,
         confidence: "certain",
-        priority: 3,
+        priority: 5,
         rawValue
       });
     }
@@ -106,7 +106,7 @@ function collectLayerACandidates(text: string): CandidateRange[] {
         end: credsStart + creds.length,
         category,
         confidence: "certain",
-        priority: 3,
+        priority: 5,
         rawValue: creds
       });
     } else {
@@ -116,7 +116,7 @@ function collectLayerACandidates(text: string): CandidateRange[] {
         end: credsStart + span.length,
         category,
         confidence: "certain",
-        priority: 3,
+        priority: 5,
         rawValue: span
       });
     }
@@ -148,7 +148,7 @@ function collectLayerBAndPiiCandidates(text: string): CandidateRange[] {
       end: start + rawValue.length,
       category: "SECRET",
       confidence: "certain",
-      priority: 2,
+      priority: 4,
       rawValue
     });
   }
@@ -163,7 +163,7 @@ function collectLayerBAndPiiCandidates(text: string): CandidateRange[] {
       end: emailMatch.index + rawValue.length,
       category: "EMAIL",
       confidence: "certain",
-      priority: 2,
+      priority: 4,
       rawValue
     });
   }
@@ -181,7 +181,7 @@ function collectLayerBAndPiiCandidates(text: string): CandidateRange[] {
       end,
       category: "IP",
       confidence: "certain",
-      priority: 2,
+      priority: 4,
       rawValue
     });
   }
@@ -197,7 +197,7 @@ function collectLayerBAndPiiCandidates(text: string): CandidateRange[] {
       end: start + userName.length,
       category: "USER",
       confidence: "certain",
-      priority: 2,
+      priority: 4,
       rawValue: userName
     });
   }
@@ -213,7 +213,7 @@ function collectLayerBAndPiiCandidates(text: string): CandidateRange[] {
       end: start + userName.length,
       category: "USER",
       confidence: "certain",
-      priority: 2,
+      priority: 4,
       rawValue: userName
     });
   }
@@ -245,7 +245,7 @@ function collectManualCandidates(text: string, manualMasks: readonly string[]): 
         end: idx + needle.length,
         category: "MANUAL",
         confidence: "certain",
-        priority: 4,
+        priority: 3,
         rawValue: needle
       });
       searchFrom = idx + needle.length;
@@ -296,7 +296,7 @@ export function scrubWithDetails(text: string, options: ScrubOptions = {}): Deta
     ...collectLayerCCandidates(text)
   ].filter(
     (candidate) =>
-      candidate.priority === 4 ||
+      candidate.category === "MANUAL" ||
       (!allowSet.has(candidate.rawValue) && !disabledSet.has(candidate.category))
   );
 

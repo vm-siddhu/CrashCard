@@ -54,7 +54,7 @@ export function IncidentDetailContent({
     { id: "root", label: "Root Cause" },
     { id: "logs", label: "Redacted Log" },
     { id: "fixes", label: "Recommended Fixes" },
-    { id: "related", label: `Related Errors (${relatedEvents.length || events.length})` }
+    { id: "related", label: `Related Errors (${events.length})` }
   ];
 
   async function handleCopyCmd(idx, cmd) {
