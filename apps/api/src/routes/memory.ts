@@ -3,6 +3,8 @@ import { z } from "zod";
 import { loadEnv } from "../config/env.js";
 import { memoryRateLimiter } from "../middleware/rateLimit.js";
 import { validateBody } from "../middleware/validate.js";
+import { recordAuditEvent } from "../services/auditService.js";
+import { verifyUserToken } from "../services/authService.js";
 import {
   createFixMemory,
   deleteFixMemoryByDevice,
@@ -103,6 +105,22 @@ memoryRouter.post("/memory", validateBody(CreateMemorySchema), async (req, res, 
       projectLabel: body.projectLabel ?? null,
       toolHint: body.toolHint ?? null
     });
+
+    const authHeader = (req.header("authorization") || "").trim();
+    const bearer = /^Bearer\s+(.+)$/i.exec(authHeader)?.[1];
+    if (bearer) {
+      const actor = await verifyUserToken(env, bearer).catch(() => null);
+      if (actor) {
+        await recordAuditEvent(env, {
+          actorUserId: actor.id,
+          actorEmail: actor.email,
+          action: "playbook.saved",
+          resourceType: "fix_playbook",
+          resourceId: memory.id,
+          summary: `Saved Fix Playbook note for "${memory.errorTitle.slice(0, 80)}"`
+        });
+      }
+    }
 
     res.status(201).json({ memory });
   } catch (err: unknown) {

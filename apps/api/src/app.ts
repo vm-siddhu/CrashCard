@@ -5,12 +5,15 @@ import { loadEnv } from "./config/env.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { authRouter } from "./routes/auth.js";
 import { analyzeRouter } from "./routes/analyze.js";
+import { alertsRouter } from "./routes/alerts.js";
+import { auditRouter } from "./routes/audit.js";
 import { benchmarksRouter } from "./routes/benchmarks.js";
 import { cardsRouter } from "./routes/cards.js";
 import { healthRouter } from "./routes/health.js";
 import { incidentsRouter } from "./routes/incidents.js";
 import { ingestRouter } from "./routes/ingest.js";
 import { memoryRouter } from "./routes/memory.js";
+import { overviewRouter } from "./routes/overview.js";
 import { projectsRouter } from "./routes/projects.js";
 import { releasesRouter } from "./routes/releases.js";
 import { uploadsRouter } from "./routes/uploads.js";
@@ -33,6 +36,9 @@ export function createApp(): express.Express {
 
   app.use("/api", healthRouter);
   app.use("/api", benchmarksRouter);
+  app.use("/api", overviewRouter);
+  app.use("/api", alertsRouter);
+  app.use("/api", auditRouter);
   app.use("/api", analyzeRouter);
   app.use("/api", cardsRouter);
   app.use("/api", memoryRouter);

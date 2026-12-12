@@ -1,6 +1,6 @@
 import { AlertCircle, ChevronLeft, ChevronRight, ExternalLink, FolderPlus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { formatProjectLabel } from "@/components/AppShell";
 import { severityBadgeClass } from "@/components/DiagnosisCard";
 import { IncidentDetailContent } from "@/components/IncidentDetailContent";
@@ -33,12 +33,21 @@ export function IncidentsPage() {
   const [newProjectName, setNewProjectName] = useState("");
   const [creating, setCreating] = useState(false);
 
+  const [searchParams, setSearchParams] = useSearchParams();
   const [drawerIncidentId, setDrawerIncidentId] = useState(null);
   const [drawerDetail, setDrawerDetail] = useState(null);
   const [drawerLoading, setDrawerLoading] = useState(false);
   const [drawerUpdating, setDrawerUpdating] = useState(false);
 
-  useEffect(() => { setPage(0); setDrawerIncidentId(null); }, [selectedId]);
+  useEffect(() => {
+    const requested = searchParams.get("incident");
+    if (requested) {
+      setDrawerIncidentId(requested);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => { setPage(0); }, [selectedId]);
 
   useEffect(() => {
     if (!token || !selectedId) return;

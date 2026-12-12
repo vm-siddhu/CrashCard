@@ -49,6 +49,7 @@ Before starting the stack against a fresh Supabase project, run all four files i
 3. `003_releases_and_fixes.sql` — `releases`, `incident_fixes`, `debug_cards`, `fix_memories`, updated `ingest_error_event` with `release_id`, and `record_incident_fix` RPC.
 4. `004_uploads.sql` — `uploads` table, `ingest_upload_incident_group` RPC, and `cleanup_old_uploads` RPC.
 5. `005_incident_investigating_status.sql` — allows `investigating` status on `incidents`.
+6. `006_alerts_and_audit_log.sql` — `alert_rules`, `alert_deliveries`, `audit_logs`, RLS policies, and atomic alert cooldown RPCs.
 
 ### 2. Configure Root `.env`
 Copy `.env.example` to `.env` at the repository root and fill in your Supabase keys, Postgres `DATABASE_URL`, optional `GEMINI_API_KEY`, and `CLEANUP_SECRET`:

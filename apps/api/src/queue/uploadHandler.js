@@ -4,6 +4,7 @@ import { findIncidentMissingCause, updateIncidentCause } from "../db/ingestDb.js
 import { getUploadById, ingestUploadGroupTx, updateUploadRecord } from "../db/uploadsDb.js";
 import { getSupabaseAdminClient } from "../lib/supabase.js";
 import { resolveIncidentCause } from "../services/causeService.js";
+import { evaluateProjectAlerts } from "../services/alertsService.js";
 import { UPLOADS_BUCKET, uploadPartObjectPath } from "../services/uploadsService.js";
 
 const MAX_DECOMPRESSED_BYTES = 10 * 1024 * 1024;
@@ -58,6 +59,14 @@ async function processUploadPart(env, upload, partIndex, checkedMissingCause) {
           { exactKey: group.exactKey, classKey: group.classKey }
         );
         await updateIncidentCause(env, targetIncidentId, upload.project_id, cause);
+      }
+      if (!tx.deduplicated && tx.incidentId) {
+        await evaluateProjectAlerts(env, upload.project_id, {
+          id: tx.incidentId,
+          title: group.headline.slice(0, 160),
+          severity: group.severity || "ERROR",
+          snippet: group.contextText || group.headline
+        });
       }
     }
   } finally {

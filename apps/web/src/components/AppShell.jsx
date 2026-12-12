@@ -1,10 +1,12 @@
 import {
   Activity,
+  Bell,
   ChevronLeft,
   ChevronRight,
   FolderPlus,
   HelpCircle,
   History,
+  LayoutDashboard,
   Menu,
   Moon,
   Settings,
@@ -21,9 +23,11 @@ import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/lib/workspaceContext";
 
 const NAV_ITEMS = [
+  { to: "/overview", label: "Overview", icon: LayoutDashboard },
   { to: "/triage", label: "Log Analyzer", icon: Terminal },
   { to: "/incidents", label: "Error Inbox", icon: Activity },
   { to: "/memory", label: "Fix Playbook", icon: History },
+  { to: "/alerts", label: "Alerts", icon: Bell },
   { to: "/settings", label: "Settings", icon: Settings }
 ];
 

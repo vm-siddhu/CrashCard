@@ -8,12 +8,14 @@ import { Button } from "@/components/ui/button";
 import { ThemeContext, applyTheme, getInitialTheme, saveTheme, type ThemeMode } from "@/lib/theme";
 import { WorkspaceProvider } from "@/lib/workspaceContext";
 import { AboutPage } from "@/pages/AboutPage";
+import { AlertsPage } from "@/pages/AlertsPage";
 import { BenchmarksPage } from "@/pages/BenchmarksPage";
 import { CardPage } from "@/pages/CardPage";
 import { HomePage } from "@/pages/HomePage";
 import { IncidentDetailPage } from "@/pages/IncidentDetailPage";
 import { IncidentsPage } from "@/pages/IncidentsPage";
 import { MemoryPage } from "@/pages/MemoryPage";
+import { OverviewPage } from "@/pages/OverviewPage";
 import { type AnalysisViewData } from "@/pages/ResultsPage";
 import { type ReviewData } from "@/pages/ReviewPage";
 import { SettingsPage } from "@/pages/SettingsPage";
@@ -249,6 +251,8 @@ function CrashCardShell() {
       <Route path="/review" element={<Navigate to="/triage" replace />} />
       <Route path="/incidents" element={<IncidentsPage />} />
       <Route path="/incidents/:id" element={<IncidentDetailPage />} />
+      <Route path="/overview" element={<OverviewPage />} />
+      <Route path="/alerts" element={<AlertsPage />} />
       <Route path="/memory" element={<MemoryPage />} />
       <Route path="/settings" element={<SettingsPage />} />
       <Route path="/benchmarks" element={<BenchmarksPage />} />

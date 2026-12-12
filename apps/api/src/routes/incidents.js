@@ -13,6 +13,7 @@ import {
   retryProjectFailedJob
 } from "../services/incidentsService.js";
 import { addIncidentFix } from "../services/releasesService.js";
+import { recordAuditEvent } from "../services/auditService.js";
 
 const UpdateStatusSchema = z.object({
   status: z.enum(["open", "investigating", "resolved", "ignored"])
@@ -78,7 +79,7 @@ incidentsRouter.get("/incidents/:id", async (req, res, next) => {
 incidentsRouter.patch("/incidents/:id", validateBody(UpdateStatusSchema), async (req, res, next) => {
   try {
     const incidentId = parseUuid(req.params.id, "incident");
-    const incident = await changeIncidentStatus(loadEnv(), incidentId, req.user.id, req.body.status);
+    const incident = await changeIncidentStatus(loadEnv(), incidentId, req.user.id, req.body.status, req.user.email);
     res.status(200).json({ incident });
   } catch (err) {
     next(err);
@@ -87,8 +88,18 @@ incidentsRouter.patch("/incidents/:id", validateBody(UpdateStatusSchema), async 
 
 incidentsRouter.post("/incidents/:id/fixes", validateBody(FixNoteSchema), async (req, res, next) => {
   try {
+    const env = loadEnv();
     const incidentId = parseUuid(req.params.id, "incident");
-    const fix = await addIncidentFix(loadEnv(), incidentId, req.user, req.body.note);
+    const fix = await addIncidentFix(env, incidentId, req.user, req.body.note);
+    await recordAuditEvent(env, {
+      projectId: fix.projectId || null,
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      action: "playbook.saved",
+      resourceType: "incident_fix",
+      resourceId: fix.id || incidentId,
+      summary: "Saved fix note to incident & playbook"
+    });
     res.status(201).json({ fix });
   } catch (err) {
     next(err);

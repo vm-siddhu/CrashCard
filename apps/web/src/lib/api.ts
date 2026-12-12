@@ -1,4 +1,5 @@
 import type { AnalysisResult, CardPayload, Diagnosis, FixMemory } from "@crashcard/core";
+import { loadAuthSession } from "@/lib/authStorage";
 import { getOrCreateDeviceId } from "@/lib/deviceId";
 
 export interface AnalyzeApiResponse {
@@ -269,12 +270,17 @@ function isFixMemory(value: unknown): value is FixMemory {
 }
 
 export async function createFixMemory(input: CreateFixMemoryPayload): Promise<FixMemory> {
+  const session = loadAuthSession();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "X-Device-Id": getOrCreateDeviceId()
+  };
+  if (session?.accessToken) {
+    headers["Authorization"] = `Bearer ${session.accessToken}`;
+  }
   const response = await fetch(`${API_BASE_URL}/api/memory`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Device-Id": getOrCreateDeviceId()
-    },
+    headers,
     body: JSON.stringify(input)
   });
 

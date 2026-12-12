@@ -1,6 +1,7 @@
 import { computeTriggerFingerprint, matchKnownError, scrub } from "@crashcard/core";
 import { ingestErrorEventTx, insertFailedJob, findIncidentMissingCause, updateIncidentCause } from "../db/ingestDb.js";
 import { listReleasesForProject } from "../db/releasesDb.js";
+import { evaluateProjectAlerts } from "../services/alertsService.js";
 import { resolveIncidentCause as resolveNewIncidentCause } from "../services/causeService.js";
 
 function selectReleaseId(releases, releaseVersion, occurredAt) {
@@ -66,6 +67,14 @@ async function processSingleEvent(env, projectId, rawEvent, releases, fpCache, c
   if (targetIncidentId) {
     const cause = await resolveNewIncidentCause(env, { ...rawEvent, message, stack }, fingerprint);
     await updateIncidentCause(env, targetIncidentId, projectId, cause);
+  }
+  if (!tx.deduplicated && tx.incidentId) {
+    await evaluateProjectAlerts(env, projectId, {
+      id: tx.incidentId,
+      title: firstLine.slice(0, 160),
+      severity: rawEvent.severity || "ERROR",
+      snippet: stack ? `${message}\n${stack}` : message
+    });
   }
 }
 

@@ -14,6 +14,7 @@ import {
 } from "../db/releasesDb.js";
 import { HttpError } from "../middleware/errorHandler.js";
 import { sendIngestBatch } from "../queue/boss.js";
+import { recordAuditEvent } from "./auditService.js";
 import { buildIncidentEvidence } from "./evidenceService.js";
 
 async function requireMember(env, projectId, userId) {
@@ -72,7 +73,7 @@ export async function getIncidentDetail(env, incidentId, userId) {
   return { incident, events, release, evidence, relatedEvents: requestEvents, fixes };
 }
 
-export async function changeIncidentStatus(env, incidentId, userId, status) {
+export async function changeIncidentStatus(env, incidentId, userId, status, actorEmail = "user") {
   const existing = await getIncidentById(env, incidentId);
   if (!existing) {
     throw new HttpError(404, "NOT_FOUND", "Incident not found.");
@@ -82,6 +83,16 @@ export async function changeIncidentStatus(env, incidentId, userId, status) {
   if (!updated) {
     throw new HttpError(404, "NOT_FOUND", "Incident not found.");
   }
+  await recordAuditEvent(env, {
+    projectId: existing.projectId,
+    actorUserId: userId,
+    actorEmail,
+    action: "incident.status_changed",
+    resourceType: "incident",
+    resourceId: incidentId,
+    summary: `Changed status from ${existing.status} to ${status} on "${existing.title.slice(0, 80)}"`,
+    metadata: { from: existing.status, to: status }
+  });
   return updated;
 }
 
