@@ -22,9 +22,9 @@ export function TriageDetailTabs({
 
   const tabs = [
     { id: "root", label: "Root Cause & Timeline" },
-    { id: "logs", label: "Scrubbed Logs" },
-    { id: "fixes", label: "Fix Steps" },
-    { id: "cascades", label: `Cascades (${analysis.cascadeGroups.length})` }
+    { id: "logs", label: "Redacted Log" },
+    { id: "fixes", label: "Recommended Fixes" },
+    { id: "cascades", label: `Related Errors (${analysis.cascadeGroups.length})` }
   ];
 
   async function handleCopyCommand(idx, command) {
@@ -62,12 +62,12 @@ export function TriageDetailTabs({
           {analysis.trigger && diagnosis && (
             <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
               <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-                Why we think so
+                Why This Triggered
               </h2>
               <p className="text-sm">{sanitizeUserFacingCopy(diagnosis.whyThisIsTheTrigger)}</p>
               {knownError && (
                 <p className="text-xs text-[var(--muted-foreground)]">
-                  Known rule class: <span className="font-mono">{knownError.classKey}</span>
+                  Matched Pattern: <span className="font-mono">{knownError.classKey}</span>
                 </p>
               )}
               {independentSecondary && (
@@ -106,9 +106,9 @@ export function TriageDetailTabs({
 
       {activeTab === "logs" && (
         <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">Scrubbed trigger context</h2>
-            <span className="text-xs text-[var(--muted-foreground)]">Click any masked pill to inspect its category</span>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">Redacted Log Explorer</h2>
+            <span className="text-xs text-[var(--muted-foreground)]">Click any masked tag to inspect its category</span>
           </div>
           {analysis.trigger ? (
             <LogContextViewer contextLines={analysis.trigger.contextLines} triggerLine={analysis.trigger.pattern.firstLine} />
@@ -122,10 +122,10 @@ export function TriageDetailTabs({
         <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-              What to try
+              Recommended Fixes
             </h2>
             <span className="text-xs text-[var(--muted-foreground)]">
-              {isAiSource ? "AI-generated — double-check before running" : "Deterministic rule guidance"}
+              {isAiSource ? "AI-generated — double-check before running" : "Offline rule guidance"}
             </span>
           </div>
           <ul className="space-y-2.5">
@@ -172,7 +172,7 @@ export function TriageDetailTabs({
           <CascadeGroupsCard cascadeGroups={analysis.cascadeGroups} cascadeTotalEvents={analysis.cascadeTotalEvents} />
         ) : (
           <div className="rounded-xl border border-dashed border-[var(--border)] p-6 text-sm text-[var(--muted-foreground)]">
-            No downstream cascading symptom waves were detected for this log.
+            No related downstream errors were collapsed for this log.
           </div>
         )
       )}

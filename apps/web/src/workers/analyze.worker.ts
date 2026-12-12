@@ -15,6 +15,7 @@ export type WorkerRequest =
       rawText: string;
       allowUnmasked: string[];
       manualMasks: string[];
+      disabledCategories?: string[];
     }
   | {
       type: "ANALYZE";
@@ -97,7 +98,8 @@ workerScope.onmessage = (event: MessageEvent<unknown>) => {
       const preprocessed = preprocessInput(payload.rawText);
       const detailed = scrubWithDetails(preprocessed.text, {
         allowUnmasked: payload.allowUnmasked,
-        manualMasks: payload.manualMasks
+        manualMasks: payload.manualMasks,
+        disabledCategories: payload.disabledCategories
       });
       const elapsedMs = Math.max(0, Math.round(performance.now() - startMs));
 

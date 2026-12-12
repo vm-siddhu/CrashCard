@@ -13,7 +13,7 @@ export async function startQueueWorker(env = loadEnv()) {
     return null;
   }
 
-  const boss = await getStartedBoss(env);
+  const boss = await getStartedBoss(env, { isWorker: true });
   await boss.work(INGEST_QUEUE, { batchSize: 1 }, async (jobs) => {
     for (const job of jobs) {
       await processIngestJob(env, job);

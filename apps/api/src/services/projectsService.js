@@ -39,7 +39,16 @@ export async function getUserProjects(env, userId) {
 }
 
 export async function createUserProject(env, name, userId) {
-  return createProjectWithOwner(env, name, userId);
+  const cleanName = name.trim();
+  const existing = await listProjectsForUser(env, userId);
+  if (existing.some((proj) => proj.name.trim().toLowerCase() === cleanName.toLowerCase())) {
+    throw new HttpError(
+      409,
+      "DUPLICATE_PROJECT",
+      `You already have a project named "${cleanName}". Choose a distinct name.`
+    );
+  }
+  return createProjectWithOwner(env, cleanName, userId);
 }
 
 export async function getProjectKeys(env, projectId, userId) {

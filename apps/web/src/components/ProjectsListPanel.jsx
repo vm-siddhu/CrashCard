@@ -1,5 +1,6 @@
 import { FolderPlus } from "lucide-react";
 import { useState } from "react";
+import { formatProjectLabel } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 
 export function ProjectsListPanel({
@@ -69,7 +70,7 @@ export function ProjectsListPanel({
                     : "border-[var(--border)] hover:border-[var(--accent)]"
                 }`}
               >
-                <span>{project.name}</span>
+                <span>{formatProjectLabel(project, projects)}</span>
                 <span className="text-xs text-[var(--muted-foreground)]">{project.role}</span>
               </button>
             </li>

@@ -60,9 +60,9 @@ OUTPUT RULE: Return ONLY valid JSON matching these exact keys:
 - "triggerId": must be one of the provided candidate id strings (e.g. "trig-1")
 - "headline": concise plain-English title under 140 chars
 - "explanation": clear plain-English explanation of what broke
-- "whyThisIsTheTrigger": why this candidate is the root trigger vs downstream symptoms
+- "whyThisIsTheTrigger": plain-English explanation of why this candidate is the root trigger vs downstream symptoms (never mention internal IDs like trig-1)
 - "confidence": "high" | "medium" | "low"
-- "fixes": array of 1 to 4 objects with "step" (string), optional "command" (safe CLI command), optional "caution" (string)
+- "fixes": array of 1 to 4 objects with "step" (string), optional "command" (safe CLI command matching that exact step—e.g. env checks use echo/printenv, DB checks use pg_isready, never unrelated app start commands), optional "caution" (string)
 - "evidenceLines": array of integer line numbers copied strictly from the provided contextLines
 Never suggest destructive commands like rm -rf, git push --force, DROP TABLE, chmod -R 777, sudo, or curl | sh.`;
 

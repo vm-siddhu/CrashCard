@@ -109,10 +109,10 @@ export function MemoryPage() {
           <div>
             <div className="flex items-center gap-2">
               <History className="h-5 w-5 text-[var(--accent)]" />
-              <h1 className="text-xl font-semibold">Fix Memory</h1>
+              <h1 className="text-xl font-semibold">Fix Playbook</h1>
             </div>
             <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-              Past crash fixes saved from this browser. Matching fingerprints surface automatically in the Triage Workbench.
+              Past crash fixes saved from this browser. Matching fingerprints surface automatically in the Log Analyzer.
             </p>
           </div>
 
@@ -120,7 +120,7 @@ export function MemoryPage() {
             <Link to="/triage">
               <Button type="button" variant="outline" size="sm">
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Back to Triage
+                Back to Log Analyzer
               </Button>
             </Link>
             <Button
@@ -190,12 +190,12 @@ export function MemoryPage() {
         <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 text-center shadow-sm">
           <p className="text-sm font-medium">No saved fixes yet</p>
           <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-            Analyze a crash log in Triage and click <strong>Mark Resolved</strong> to save your first 1-line fix note.
+            Analyze a crash log in Log Analyzer and click <strong>Mark Resolved</strong> to save your first 1-line fix note.
           </p>
           <div className="mt-4">
             <Link to="/triage">
               <Button type="button" size="sm" className="bg-[var(--accent)] text-[var(--accent-foreground)]">
-                Open Triage Workbench
+                Open Log Analyzer
               </Button>
             </Link>
           </div>

@@ -71,6 +71,103 @@ export function formatCardAsMarkdown(
   return lines.join("\n").trim() + "\n";
 }
 
+export function formatForAiAgent(payload: CardPayload): string {
+  const triggerLine = payload.trigger.pattern.firstLine;
+  const contextWindow = payload.trigger.contextLines
+    .filter((l) => l.lineNumber >= triggerLine - 5 && l.lineNumber <= triggerLine + 5)
+    .map((l) => `${l.lineNumber}: ${l.text}`)
+    .join("\n");
+  const headline = payload.diagnosis?.headline ?? payload.trigger.pattern.sample;
+  const tags = [payload.trigger.pattern.severity, payload.toolHint, `Line ${triggerLine}`].filter(Boolean).join(" | ");
+  const lines = [
+    `Root Cause: ${headline}`,
+    `Context: ${tags}`,
+    "",
+    "Redacted Trigger & Surrounding Lines (±5):",
+    "```log",
+    contextWindow || `${triggerLine}: ${payload.trigger.pattern.sample}`,
+    "```"
+  ];
+  if (payload.cascadeTotalEvents > 0) {
+    lines.push("", `Related Errors Collapsed (${payload.cascadeTotalEvents} event(s)):`);
+    for (const group of payload.cascadeGroups.slice(0, 5)) {
+      lines.push(`- ${group.severity} x${group.count} (lines ${group.firstLine}-${group.lastLine}): ${group.sample}`);
+    }
+  }
+  lines.push("", "Diagnose this issue and propose the minimal code fix.");
+  return lines.join("\n");
+}
+
+export function formatGitHubIssue(payload: CardPayload, redactionSummary: Record<string, number>): string {
+  const headline = payload.diagnosis?.headline ?? payload.trigger.pattern.sample;
+  const triggerLine = payload.trigger.pattern.firstLine;
+  const snippet = payload.trigger.contextLines
+    .filter((l) => l.lineNumber >= triggerLine - 3 && l.lineNumber <= triggerLine + 3)
+    .map((l) => `${l.lineNumber}: ${l.text}`)
+    .join("\n");
+  const lines = [
+    `## [${payload.trigger.pattern.severity}] ${headline}`,
+    "",
+    `- **Root Cause Line:** ${triggerLine}`,
+    `- **Privacy Shield:** ${formatRedactionBadgeText(redactionSummary)}`,
+    payload.toolHint ? `- **Runtime / Stack:** ${payload.toolHint}` : null,
+    "",
+    "### Redacted Log Snippet",
+    "```text",
+    snippet || payload.trigger.pattern.sample,
+    "```"
+  ].filter((v): v is string => v !== null);
+  if (payload.diagnosis?.fixes.length) {
+    lines.push("", "### Checklist");
+    for (const fix of payload.diagnosis.fixes) {
+      lines.push(`- [ ] ${fix.step}${fix.command ? ` (\`${fix.command}\`)` : ""}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+export function formatSlackAlert(payload: CardPayload): string {
+  const headline = payload.diagnosis?.headline ?? payload.trigger.pattern.sample;
+  const topFix = payload.diagnosis?.fixes[0]?.step;
+  const lines = [
+    `*[${payload.trigger.pattern.severity}] ${headline}*`,
+    `Trigger at line ${payload.trigger.pattern.firstLine}${payload.toolHint ? ` (${payload.toolHint})` : ""} · ${payload.cascadeTotalEvents} related error(s) collapsed`,
+    `> \`${payload.trigger.pattern.sample}\``
+  ];
+  if (topFix) lines.push(`*Next step:* ${topFix}`);
+  return lines.join("\n");
+}
+
+export function formatPostmortemMarkdown(
+  payload: CardPayload,
+  redactionSummary: Record<string, number>,
+  resolutionNote?: string
+): string {
+  const base = formatCardAsMarkdown(payload, redactionSummary);
+  const timelineLines = payload.timeline
+    .filter((b) => b.errorCount > 0 || b.warnCount > 0)
+    .slice(0, 12)
+    .map((b) => `- \`${b.label}\`: ${b.errorCount} error(s), ${b.warnCount} warn(s)${b.isTriggerBucket ? " **(Root Cause)**" : ""}`);
+  const extra: string[] = [base];
+  if (timelineLines.length > 0) {
+    extra.push("## Incident Timeline", ...timelineLines, "");
+  }
+  extra.push("## Resolution Note", resolutionNote || "_Pending confirmation / follow-up._", "");
+  return extra.join("\n");
+}
+
+export function downloadMarkdownFile(filename: string, content: string): void {
+  const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
 export async function copyTextToClipboard(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {

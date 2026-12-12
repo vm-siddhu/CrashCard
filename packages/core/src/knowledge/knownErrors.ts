@@ -23,10 +23,12 @@ export const KNOWN_ERRORS: readonly KnownErrorEntry[] = [
       "The database or dependency is not running yet, is listening on a different port/host, or a container/service firewall blocked access.",
     suggestedFixes: [
       {
-        step: "Verify the target database or service is running and accepting TCP connections on the configured host and port."
+        step: "Verify the target database or service is running and accepting TCP connections on the configured host and port.",
+        command: "pg_isready -h 127.0.0.1 -p 5432"
       },
       {
-        step: "Check that DATABASE_URL / host / port environment variables match the running service (especially localhost vs. service hostname in containers)."
+        step: "Check that DATABASE_URL / host / port environment variables match the running service (especially localhost vs. service hostname in containers).",
+        command: "echo \"$DATABASE_URL\""
       }
     ],
     isRootCauseLikely: true

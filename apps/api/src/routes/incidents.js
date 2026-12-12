@@ -15,7 +15,7 @@ import {
 import { addIncidentFix } from "../services/releasesService.js";
 
 const UpdateStatusSchema = z.object({
-  status: z.enum(["open", "resolved", "ignored"])
+  status: z.enum(["open", "investigating", "resolved", "ignored"])
 });
 
 const FixNoteSchema = z.object({
@@ -23,7 +23,7 @@ const FixNoteSchema = z.object({
 });
 
 const ListQuerySchema = z.object({
-  status: z.enum(["open", "resolved", "ignored"]).optional(),
+  status: z.enum(["open", "investigating", "resolved", "ignored"]).optional(),
   severity: z.enum(["FATAL", "ERROR", "WARN", "INFO"]).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   offset: z.coerce.number().int().min(0).default(0)

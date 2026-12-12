@@ -13,29 +13,42 @@ import {
   Terminal,
   X
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import { PrivacyShieldPopover } from "@/components/PrivacyShieldPopover";
 import { useToast } from "@/components/Toast";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/lib/workspaceContext";
 
 const NAV_ITEMS = [
-  { to: "/triage", label: "Triage", icon: Terminal },
-  { to: "/incidents", label: "Incidents", icon: Activity },
-  { to: "/memory", label: "Fix Memory", icon: History },
+  { to: "/triage", label: "Log Analyzer", icon: Terminal },
+  { to: "/incidents", label: "Error Inbox", icon: Activity },
+  { to: "/memory", label: "Fix Playbook", icon: History },
   { to: "/settings", label: "Settings", icon: Settings }
 ];
 
-export function AppShell({ theme, onToggleTheme, children }) {
+export function formatProjectLabel(project, allProjects) {
+  const dupCount = allProjects.filter(
+    (p) => p.name.trim().toLowerCase() === project.name.trim().toLowerCase()
+  ).length;
+  return dupCount > 1 ? `${project.name} (${project.id.slice(0, 6)})` : project.name;
+}
+
+export function AppShell({ theme, onToggleTheme, privacyShield, children }) {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const { token, projects, selectedId, setSelectedId, handleCreateProject } = useWorkspace();
+  const { token, projects, selectedId, setSelectedId, handleCreateProject, projectError } = useWorkspace();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [creatingProject, setCreatingProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
   const [createBusy, setCreateBusy] = useState(false);
+
+  const projectOptions = useMemo(
+    () => projects.map((p) => ({ ...p, displayLabel: formatProjectLabel(p, projects) })),
+    [projects]
+  );
 
   async function onCreateSubmit(event) {
     event.preventDefault();
@@ -163,30 +176,25 @@ export function AppShell({ theme, onToggleTheme, children }) {
               <Menu className="h-4 w-4" />
             </button>
 
-            <div className="flex items-center gap-2">
-              <select
-                aria-label="Active project"
-                value={selectedId || ""}
-                onChange={handleSelectProject}
-                className="h-8 max-w-[180px] rounded-md border border-[var(--border)] bg-[var(--background)] px-2.5 text-xs font-medium sm:max-w-[220px]"
-              >
-                {!token && <option value="">Guest Mode (Try Locally)</option>}
-                {token && projects.length === 0 && <option value="">No projects yet</option>}
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-                <option value="__create__">+ Create Project</option>
-              </select>
-            </div>
+            <select
+              aria-label="Active project"
+              value={selectedId || ""}
+              onChange={handleSelectProject}
+              className="h-8 max-w-[180px] rounded-md border border-[var(--border)] bg-[var(--background)] px-2.5 text-xs font-medium sm:max-w-[240px]"
+            >
+              {!token && <option value="">Guest Mode (Try Locally)</option>}
+              {token && projectOptions.length === 0 && <option value="">No projects yet</option>}
+              {projectOptions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.displayLabel}
+                </option>
+              ))}
+              <option value="__create__">+ Create Project</option>
+            </select>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <span className="hidden items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--muted)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted-foreground)] sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Local-first scrubbing active
-            </span>
+            <PrivacyShieldPopover {...privacyShield} />
 
             <button
               type="button"
@@ -218,6 +226,7 @@ export function AppShell({ theme, onToggleTheme, children }) {
               <Button type="button" size="sm" variant="ghost" onClick={() => setCreatingProject(false)}>
                 Cancel
               </Button>
+              {projectError && <span className="text-xs text-red-500">{projectError}</span>}
             </form>
           </div>
         )}

@@ -10,7 +10,7 @@ export const CLEANUP_QUEUE = "retention-cleanup";
 let bossInstance = null;
 let startPromise = null;
 
-export async function getStartedBoss(env) {
+export async function getStartedBoss(env, { isWorker = false } = {}) {
   if (!hasUsableDatabaseUrl(env) || !env.DATABASE_URL) {
     throw new HttpError(
       503,
@@ -23,7 +23,13 @@ export async function getStartedBoss(env) {
   if (startPromise) return startPromise;
 
   startPromise = (async () => {
-    const boss = new PgBoss(env.DATABASE_URL.trim());
+    const runMaint = isWorker || env.RUN_WORKER;
+    const boss = new PgBoss({
+      connectionString: env.DATABASE_URL.trim(),
+      max: runMaint ? 2 : 1,
+      supervise: runMaint,
+      schedule: runMaint
+    });
     boss.on("error", (err) => {
       console.error("Queue error:", err instanceof Error ? err.message : "Unknown queue error");
     });
@@ -52,9 +58,23 @@ export async function getStartedBoss(env) {
   return startPromise;
 }
 
+async function sendWithReconnect(env, queueName, payload, options) {
+  try {
+    const boss = await getStartedBoss(env);
+    return await boss.send(queueName, payload, options);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (!/connection|terminated|timeout|ECONNRESET|ETIMEDOUT/i.test(msg)) {
+      throw err;
+    }
+    await stopBoss().catch(() => {});
+    const freshBoss = await getStartedBoss(env);
+    return freshBoss.send(queueName, payload, options);
+  }
+}
+
 export async function sendIngestBatch(env, payload) {
-  const boss = await getStartedBoss(env);
-  return boss.send(INGEST_QUEUE, payload, {
+  return sendWithReconnect(env, INGEST_QUEUE, payload, {
     retryLimit: 3,
     retryDelay: 5,
     retryBackoff: true,
@@ -63,8 +83,7 @@ export async function sendIngestBatch(env, payload) {
 }
 
 export async function sendUploadJob(env, payload) {
-  const boss = await getStartedBoss(env);
-  return boss.send(UPLOAD_QUEUE, payload, {
+  return sendWithReconnect(env, UPLOAD_QUEUE, payload, {
     retryLimit: 2,
     retryDelay: 10,
     retryBackoff: true

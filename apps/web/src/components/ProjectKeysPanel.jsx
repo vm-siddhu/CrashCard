@@ -1,4 +1,4 @@
-import { Check, Copy, KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
+import { Check, Copy, KeyRound, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { copyTextToClipboard } from "@/lib/markdown";
@@ -41,7 +41,7 @@ export function ProjectKeysPanel({
     <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold">{project.name} — Ingest keys</h2>
+          <h2 className="text-base font-semibold">{project.name} — API Keys</h2>
           <p className="text-xs text-[var(--muted-foreground)]">
             Keys are hashed before saving. Copy a new key right away — it is shown once.
           </p>
@@ -53,7 +53,7 @@ export function ProjectKeysPanel({
 
       {createdRawKey && (
         <div className="space-y-2 rounded-lg border border-[var(--accent)] bg-[var(--muted)] p-3.5 text-xs">
-          <p className="font-semibold">New ingest key created (copy now — shown only once):</p>
+          <p className="font-semibold">New API key created (copy now — shown only once):</p>
           <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--border)] bg-[var(--card)] px-3 py-2">
             <span className="break-all select-all font-medium">{createdRawKey}</span>
             <div className="flex gap-2">
@@ -85,8 +85,7 @@ export function ProjectKeysPanel({
             size="sm"
             className="bg-[var(--accent)] text-[var(--accent-foreground)] hover:opacity-90"
           >
-            {isMutating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-            Create ingest key
+            {isMutating ? "Creating..." : <><Plus className="h-3.5 w-3.5" /> Create API Key</>}
           </Button>
         </form>
       )}
@@ -98,12 +97,13 @@ export function ProjectKeysPanel({
       )}
 
       {isLoading ? (
-        <div className="flex items-center gap-2 py-4 text-xs text-[var(--muted-foreground)]">
-          <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" /> Loading keys...
+        <div className="space-y-2 py-2">
+          <div className="h-10 animate-pulse rounded bg-[var(--muted)]" />
+          <div className="h-10 animate-pulse rounded bg-[var(--muted)]" />
         </div>
       ) : keys.length === 0 ? (
         <p className="rounded-lg border border-dashed border-[var(--border)] p-4 text-xs text-[var(--muted-foreground)]">
-          No ingest keys yet. Create one to wire up the CrashCard sender in Phase 4.
+          No API keys yet. Create one above to connect your app or send test events.
         </p>
       ) : (
         <ul className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">

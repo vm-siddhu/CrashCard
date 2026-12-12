@@ -10,7 +10,7 @@ export function HomePage() {
         <div className="space-y-6 lg:col-span-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-xs font-medium text-[var(--muted-foreground)]">
             <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
-            Local-first scrubbing active before any log leaves your browser
+            Privacy Shield active — secrets are hidden in your browser before analysis
           </div>
 
           <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl sm:leading-[1.1]">
@@ -18,7 +18,7 @@ export function HomePage() {
           </h1>
 
           <p className="max-w-xl text-base leading-relaxed text-[var(--muted-foreground)]">
-            Paste crash logs or stream production errors. CrashCard strips API keys and DSNs in your browser, separates the initial trigger from noisy cascades, and recalls how you fixed it last time.
+            Paste crash logs or stream production errors. CrashCard strips API keys and database URLs in your browser, separates the initial trigger from noisy cascades, and recalls how you fixed it last time.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -44,7 +44,7 @@ export function HomePage() {
             <div>
               <dt className="font-medium">In-browser privacy</dt>
               <dd className="mt-1 text-xs text-[var(--muted-foreground)]">
-                3-layer scrubbing inside a Web Worker before AI or upload.
+                Automatic secret redaction in your browser before analysis or upload.
               </dd>
             </div>
             <div>
@@ -56,7 +56,7 @@ export function HomePage() {
             <div>
               <dt className="font-medium">Offline + team inbox</dt>
               <dd className="mt-1 text-xs text-[var(--muted-foreground)]">
-                Deterministic rules work with AI off, plus live project queues.
+                Offline rule engine — works even without AI, plus live error inbox.
               </dd>
             </div>
           </dl>
@@ -68,13 +68,10 @@ export function HomePage() {
       </section>
 
       <footer className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border)] pt-6 text-xs text-[var(--muted-foreground)]">
-        <span>CrashCard — Privacy-first crash triage &amp; incident inbox</span>
+        <span>CrashCard — Privacy-first error triage &amp; log analysis</span>
         <div className="flex items-center gap-5">
           <Link to="/about" className="hover:text-[var(--foreground)]">
             About &amp; Privacy
-          </Link>
-          <Link to="/benchmarks" className="hover:text-[var(--foreground)]">
-            Benchmarks
           </Link>
         </div>
       </footer>

@@ -1,11 +1,12 @@
 export function sanitizeUserFacingCopy(text) {
   if (!text || typeof text !== "string") return "";
-  return text
+  const cleaned = text
     .replace(/\(\s*(?:candidate|trigger|pattern)?\s*\b(?:trig|pat)-\d+\b\s*\)/gi, "")
     .replace(/\b(?:candidate|trigger|pattern)\s+(?:trig|pat)-\d+\b/gi, "this trigger")
     .replace(/\b(?:trig|pat)-\d+\b/gi, "the primary trigger")
     .replace(/\s{2,}/g, " ")
     .trim();
+  return cleaned.replace(/^[a-z]/, (ch) => ch.toUpperCase());
 }
 
 export function sanitizeDiagnosis(diagnosis) {

@@ -1,7 +1,8 @@
 import { Moon, ShieldCheck, Sun } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
+import { computeDisabledCategories } from "@/components/PrivacyShieldPopover";
 import { ToastProvider } from "@/components/Toast";
 import { Button } from "@/components/ui/button";
 import { ThemeContext, applyTheme, getInitialTheme, saveTheme, type ThemeMode } from "@/lib/theme";
@@ -38,10 +39,19 @@ function CrashCardShell() {
   const [rawText, setRawText] = useState("");
   const [allowUnmasked, setAllowUnmasked] = useState<string[]>([]);
   const [manualMasks, setManualMasks] = useState<string[]>([]);
+  const [privacyRules, setPrivacyRules] = useState<Record<string, boolean>>({
+    apiKeys: true,
+    dbUrls: true,
+    emails: true,
+    ips: true,
+    users: true
+  });
   const [reviewData, setReviewData] = useState<ReviewData | null>(null);
   const [analysisData, setAnalysisData] = useState<AnalysisViewData | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [workerError, setWorkerError] = useState<string | null>(null);
+
+  const disabledCategories = useMemo(() => computeDisabledCategories(privacyRules), [privacyRules]);
 
   useEffect(() => { applyTheme(theme); saveTheme(theme); }, [theme]);
   const toggleTheme = useCallback(() => setTheme((prev) => (prev === "dark" ? "light" : "dark")), []);
@@ -108,7 +118,12 @@ function CrashCardShell() {
     return () => { worker.terminate(); workerRef.current = null; };
   }, [navigate]);
 
-  const dispatchScrub = useCallback((text: string, nextAllow: string[], nextManual: string[]) => {
+  const dispatchScrub = useCallback((
+    text: string,
+    nextAllow: string[],
+    nextManual: string[],
+    nextDisabled: string[]
+  ) => {
     if (!workerRef.current) return;
     const requestId = nextRequestIdRef.current++;
     setIsBusy(true);
@@ -118,7 +133,8 @@ function CrashCardShell() {
       requestId,
       rawText: text,
       allowUnmasked: nextAllow,
-      manualMasks: nextManual
+      manualMasks: nextManual,
+      disabledCategories: nextDisabled
     } satisfies WorkerRequest);
   }, []);
 
@@ -140,33 +156,31 @@ function CrashCardShell() {
   const handleChangeRawText = useCallback((nextText: string) => {
     setRawText(nextText);
     setAllowUnmasked([]);
-    setManualMasks([]);
     setReviewData(null);
     setAnalysisData(null);
     setWorkerError(null);
   }, []);
 
   const handleScrubInPlace = useCallback((textToScrub: string) => {
-    dispatchScrub(textToScrub, allowUnmasked, manualMasks);
-  }, [dispatchScrub, allowUnmasked, manualMasks]);
+    dispatchScrub(textToScrub, allowUnmasked, manualMasks, disabledCategories);
+  }, [dispatchScrub, allowUnmasked, manualMasks, disabledCategories]);
 
   const handleOpenSample = useCallback((sampleText: string) => {
     setRawText(sampleText);
     setAllowUnmasked([]);
-    setManualMasks([]);
     setReviewData(null);
     setAnalysisData(null);
     setWorkerError(null);
     pendingAutoAnalyzeRef.current = true;
-    dispatchScrub(sampleText, [], []);
-  }, [dispatchScrub]);
+    dispatchScrub(sampleText, [], manualMasks, disabledCategories);
+  }, [dispatchScrub, manualMasks, disabledCategories]);
 
   function handleToggleUnmaskValue(rawValue: string): void {
     const nextAllow = allowUnmasked.includes(rawValue)
       ? allowUnmasked.filter((item) => item !== rawValue)
       : [...allowUnmasked, rawValue];
     setAllowUnmasked(nextAllow);
-    dispatchScrub(rawText, nextAllow, manualMasks);
+    dispatchScrub(rawText, nextAllow, manualMasks, disabledCategories);
   }
 
   function handleAddManualMask(needle: string): void {
@@ -174,13 +188,29 @@ function CrashCardShell() {
     const nextManual = manualMasks.includes(needle) ? manualMasks : [...manualMasks, needle];
     setAllowUnmasked(nextAllow);
     setManualMasks(nextManual);
-    dispatchScrub(rawText, nextAllow, nextManual);
+    if (rawText.trim()) {
+      pendingAutoAnalyzeRef.current = Boolean(analysisData);
+      dispatchScrub(rawText, nextAllow, nextManual, disabledCategories);
+    }
   }
 
   function handleRemoveManualMask(needle: string): void {
     const nextManual = manualMasks.filter((item) => item !== needle);
     setManualMasks(nextManual);
-    dispatchScrub(rawText, allowUnmasked, nextManual);
+    if (rawText.trim()) {
+      pendingAutoAnalyzeRef.current = Boolean(analysisData);
+      dispatchScrub(rawText, allowUnmasked, nextManual, disabledCategories);
+    }
+  }
+
+  function handleTogglePrivacyRule(groupId: string): void {
+    const nextFlags = { ...privacyRules, [groupId]: privacyRules[groupId] === false };
+    const nextDisabled = computeDisabledCategories(nextFlags);
+    setPrivacyRules(nextFlags);
+    if (rawText.trim()) {
+      pendingAutoAnalyzeRef.current = Boolean(analysisData);
+      dispatchScrub(rawText, allowUnmasked, manualMasks, nextDisabled);
+    }
   }
 
   const isLanding = location.pathname === "/";
@@ -212,6 +242,7 @@ function CrashCardShell() {
           />
         }
       />
+      <Route path="/analyze" element={<Navigate to="/triage" replace />} />
       <Route path="/try" element={<Navigate to="/triage" replace />} />
       <Route path="/upload" element={<Navigate to="/triage?mode=upload" replace />} />
       <Route path="/results" element={<Navigate to="/triage" replace />} />
@@ -260,7 +291,17 @@ function CrashCardShell() {
               </main>
             </div>
           ) : (
-            <AppShell theme={theme} onToggleTheme={toggleTheme}>
+            <AppShell
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              privacyShield={{
+                ruleFlags: privacyRules,
+                customWords: manualMasks,
+                onToggleRule: handleTogglePrivacyRule,
+                onAddCustomWord: handleAddManualMask,
+                onRemoveCustomWord: handleRemoveManualMask
+              }}
+            >
               {appRoutes}
             </AppShell>
           )}

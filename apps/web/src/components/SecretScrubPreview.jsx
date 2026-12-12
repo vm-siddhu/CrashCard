@@ -106,7 +106,7 @@ export function SecretScrubPreview({
           )}
           <Button type="button" size="sm" variant="outline" onClick={() => setExpanded((e) => !e)}>
             {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-            Inspect / Unmask
+            Review Redactions
           </Button>
         </div>
       </div>

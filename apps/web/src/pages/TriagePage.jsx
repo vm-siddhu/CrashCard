@@ -92,7 +92,7 @@ export function TriagePage({
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">Triage Workbench</h1>
+          <h1 className="text-lg font-semibold tracking-tight">Log Analyzer</h1>
           <p className="text-xs text-[var(--muted-foreground)]">
             Paste or drop a log up to 2 MB to analyze locally, or drop larger logs (&gt; 2 MB) to stream securely into a project.
           </p>
@@ -154,7 +154,7 @@ export function TriagePage({
                   className="bg-[var(--accent)] text-[var(--accent-foreground)] hover:opacity-90"
                 >
                   {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-                  Analyze scrubbed log
+                  Find Root Cause
                 </Button>
               </div>
             </div>

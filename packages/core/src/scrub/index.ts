@@ -1,7 +1,6 @@
 import type { RedactionConfidence, RedactionRange, ScrubResult } from "../types.js";
 import {
   LOCAL_HOSTS,
-  LOOPBACK_IPS,
   isExistingLabel,
   isVersionStringContext,
   shouldSkipKeyValue
@@ -22,6 +21,7 @@ import {
 export interface ScrubOptions {
   allowUnmasked?: readonly string[];
   manualMasks?: readonly string[];
+  disabledCategories?: readonly string[];
 }
 
 export interface DetailedRedactionMatch {
@@ -174,7 +174,6 @@ function collectLayerBAndPiiCandidates(text: string): CandidateRange[] {
     const rawValue = ipMatch[0];
     const start = ipMatch.index;
     const end = start + rawValue.length;
-    if (LOOPBACK_IPS.has(rawValue)) continue;
     if (isVersionStringContext(text, start, end)) continue;
 
     candidates.push({
@@ -288,13 +287,18 @@ export function scrubWithDetails(text: string, options: ScrubOptions = {}): Deta
 
   const allowSet = new Set(options.allowUnmasked ?? []);
   const manualMasks = options.manualMasks ?? [];
+  const disabledSet = new Set(options.disabledCategories ?? []);
 
   const allCandidates = [
     ...collectManualCandidates(text, manualMasks),
     ...collectLayerACandidates(text),
     ...collectLayerBAndPiiCandidates(text),
     ...collectLayerCCandidates(text)
-  ].filter((candidate) => candidate.priority === 4 || !allowSet.has(candidate.rawValue));
+  ].filter(
+    (candidate) =>
+      candidate.priority === 4 ||
+      (!allowSet.has(candidate.rawValue) && !disabledSet.has(candidate.category))
+  );
 
   const resolved = resolveOverlaps(allCandidates);
   const registry = new LabelRegistry();
