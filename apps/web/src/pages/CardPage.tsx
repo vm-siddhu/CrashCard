@@ -1,4 +1,3 @@
-import type { Confidence, Severity } from "@crashcard/core";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -11,11 +10,12 @@ import {
   Layers,
   Loader2,
   ShieldCheck,
-  Terminal,
   Trash2
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { DiagnosisCard, severityBadgeClass } from "@/components/DiagnosisCard";
+import { LogContextViewer } from "@/components/LogContextViewer";
 import { TimelineChart } from "@/components/TimelineChart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,29 +31,6 @@ import {
   formatCardAsMarkdown,
   formatRedactionBadgeText
 } from "@/lib/markdown";
-
-function confidenceBadgeClass(confidence: Confidence): string {
-  if (confidence === "high") {
-    return "border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-200";
-  }
-  if (confidence === "medium") {
-    return "border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-200";
-  }
-  return "border-rose-300 bg-rose-100 text-rose-900 dark:border-rose-700 dark:bg-rose-950/70 dark:text-rose-200";
-}
-
-function severityBadgeClass(severity: Severity): string {
-  if (severity === "FATAL") {
-    return "border-red-400 bg-red-100 text-red-900 dark:border-red-700 dark:bg-red-950/70 dark:text-red-200";
-  }
-  if (severity === "ERROR") {
-    return "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950/50 dark:text-rose-200";
-  }
-  if (severity === "WARN") {
-    return "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200";
-  }
-  return "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300";
-}
 
 export function CardPage() {
   const { id } = useParams<{ id: string }>();
@@ -292,75 +269,22 @@ export function CardPage() {
       {/* Diagnosis & Local-Only Interactive Checklist */}
       {diagnosis && (
         <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge className={severityBadgeClass(trigger.pattern.severity)}>
-              {trigger.pattern.severity}
-            </Badge>
-            <Badge className={confidenceBadgeClass(diagnosis.confidence)}>
-              {diagnosis.confidence} confidence
-            </Badge>
-            {trigger.pattern.classKey && (
-              <Badge variant="outline">{trigger.pattern.classKey}</Badge>
-            )}
-          </div>
-
-          <h1 className="mt-2 text-lg font-semibold">{diagnosis.headline}</h1>
-          <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300">
-            {diagnosis.explanation}
-          </p>
-          <p className="mt-1.5 text-xs text-[var(--muted-foreground)]">
-            <strong>Why this is the trigger:</strong> {diagnosis.whyThisIsTheTrigger}
-          </p>
-
-          {diagnosis.fixes.length > 0 && (
-            <div className="mt-4 space-y-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold">
-                  {payload.diagnosisSource === "ai"
-                    ? "Suggested fixes (AI-generated, double-check before running)"
-                    : "Suggested fix checklist"}
-                </span>
-                <span className="text-[11px] text-[var(--muted-foreground)]">
-                  Checkboxes stay local in this tab
-                </span>
-              </div>
-
-              <ul className="space-y-2 text-xs">
-                {diagnosis.fixes.map((fix, idx) => {
-                  const checked = Boolean(checkedSteps[idx]);
-                  return (
-                    <li
-                      key={idx}
-                      className="rounded-md border border-[var(--border)] bg-[var(--card)] p-2.5"
-                    >
-                      <label className="flex cursor-pointer items-start gap-2">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            setCheckedSteps((prev) => ({ ...prev, [idx]: !prev[idx] }))
-                          }
-                          className="mt-0.5 h-4 w-4 rounded border-slate-300"
-                        />
-                        <span className={checked ? "line-through opacity-60" : ""}>{fix.step}</span>
-                      </label>
-                      {fix.command && (
-                        <div className="mt-1.5 ml-6 flex items-center gap-1.5 rounded bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-slate-100">
-                          <Terminal className="h-3 w-3 shrink-0 text-slate-400" />
-                          <span className="break-all">{fix.command}</span>
-                        </div>
-                      )}
-                      {fix.caution && (
-                        <div className="mt-1 ml-6 text-[11px] text-amber-800">
-                          Caution: {fix.caution}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
+          <DiagnosisCard
+            diagnosis={diagnosis}
+            fixesLabel={
+              payload.diagnosisSource === "ai"
+                ? "Suggested fixes (AI-generated, double-check before running)"
+                : "Suggested fix checklist"
+            }
+            severity={trigger.pattern.severity}
+            classKey={trigger.pattern.classKey}
+            headingAs="h1"
+            interactiveChecklist
+            checkedSteps={checkedSteps}
+            onToggleStep={(idx) =>
+              setCheckedSteps((prev) => ({ ...prev, [idx]: !prev[idx] }))
+            }
+          />
         </div>
       )}
 
@@ -373,30 +297,10 @@ export function CardPage() {
           <span className="text-xs text-[var(--muted-foreground)]">Plain text · Secrets masked</span>
         </div>
 
-        <div className="mt-3 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-xs leading-relaxed text-slate-200">
-          {trigger.contextLines.map((line) => {
-            const isTriggerLine = line.lineNumber === trigger.pattern.firstLine;
-            return (
-              <div
-                key={line.lineNumber}
-                className={
-                  isTriggerLine
-                    ? "-mx-3 flex items-start border-l-2 border-red-500 bg-red-950/60 px-3 py-0.5 text-red-100"
-                    : "flex items-start py-0.5"
-                }
-              >
-                <span
-                  className={`inline-block w-12 shrink-0 select-none pr-3 text-right ${
-                    isTriggerLine ? "text-red-300" : "text-slate-500"
-                  }`}
-                >
-                  {line.lineNumber}
-                </span>
-                <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{line.text}</span>
-              </div>
-            );
-          })}
-        </div>
+        <LogContextViewer
+          contextLines={trigger.contextLines}
+          triggerLine={trigger.pattern.firstLine}
+        />
       </div>
 
       {/* Timeline */}

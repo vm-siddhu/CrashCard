@@ -8,12 +8,16 @@ const emptyToUndefined = (value: unknown): unknown => {
 };
 
 const envSchema = z.object({
+  NODE_ENV: z.string().min(1).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   CORS_ORIGIN: z.string().min(1).default("http://localhost:5173"),
   SUPABASE_URL: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   SUPABASE_SERVICE_ROLE_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+  DATABASE_URL: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+  RUN_WORKER: z.preprocess((val) => String(val).toLowerCase() === "true", z.boolean()).default(false),
+  INGEST_EVENTS_PER_MINUTE: z.coerce.number().int().positive().default(2000),
   GEMINI_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
-  GEMINI_MODEL: z.string().min(1).default("gemini-2.5-flash"),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   AI_DAILY_GLOBAL_LIMIT: z.coerce.number().int().positive().default(200),
   AI_DAILY_IP_LIMIT: z.coerce.number().int().positive().default(20),
   CLEANUP_SECRET: z.preprocess(emptyToUndefined, z.string().min(1).optional())
@@ -53,4 +57,13 @@ export function hasUsableSupabaseEnv(env: AppEnv): boolean {
     return false;
   }
   return /^https?:\/\//i.test(url);
+}
+
+export function hasUsableDatabaseUrl(env: AppEnv): boolean {
+  const dbUrl = env.DATABASE_URL?.trim();
+  if (!dbUrl) return false;
+  if (dbUrl.includes("your-db-password") || dbUrl.includes("your-project.supabase.co")) {
+    return false;
+  }
+  return /^postgres(?:ql)?:\/\//i.test(dbUrl);
 }

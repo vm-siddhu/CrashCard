@@ -10,12 +10,16 @@
   "scripts": {
     "dev:web": "npm --workspace=apps/web run dev",
     "dev:api": "npm --workspace=apps/api run dev",
+    "dev:worker": "npm --workspace=apps/api run worker",
     "build:web": "npm --workspace=apps/web run build",
     "start:api": "npm --workspace=apps/api run start",
     "typecheck": "tsc --noEmit && npm --workspaces --if-present run typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "play": "tsx scripts/play.ts"
+    "play": "tsx scripts/play.ts",
+    "bench": "tsx --env-file-if-exists=apps/api/.env bench/run.js",
+    "send:burst": "tsx --env-file-if-exists=.env scripts/send-burst.js",
+    "demo:release": "tsx --env-file-if-exists=.env --env-file-if-exists=apps/api/.env scripts/demo-release.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",

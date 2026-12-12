@@ -1,46 +1,26 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { getCoreReadyMessage } from "@crashcard/core";
-import cors from "cors";
-import express from "express";
-import helmet from "helmet";
+import { app, createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
-import { errorHandler } from "./middleware/errorHandler.js";
-import { analyzeRouter } from "./routes/analyze.js";
-import { cardsRouter } from "./routes/cards.js";
-import { healthRouter } from "./routes/health.js";
-import { memoryRouter } from "./routes/memory.js";
+import { startQueueWorker } from "./worker.js";
 
-const env = loadEnv();
-const app = express();
+export { app, createApp };
 
-const allowedOrigins = env.CORS_ORIGIN.split(",")
-  .map((origin) => origin.trim().replace(/\/+$/, ""))
-  .filter((origin) => origin.length > 0);
+const isDirectExecution =
+  process.argv[1] !== undefined &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 
-app.use(helmet());
-app.use(
-  cors({
-    origin: allowedOrigins.length <= 1 ? (allowedOrigins[0] ?? "*") : allowedOrigins
-  })
-);
-app.use(express.json({ limit: "256kb" }));
-
-app.use("/api", healthRouter);
-app.use("/api", analyzeRouter);
-app.use("/api", cardsRouter);
-app.use("/api", memoryRouter);
-
-app.use((_req, res) => {
-  res.status(404).json({
-    error: {
-      code: "NOT_FOUND",
-      message: "Endpoint not found."
-    }
+if (isDirectExecution) {
+  const env = loadEnv();
+  app.listen(env.PORT, () => {
+    console.log(getCoreReadyMessage("apps/api"));
+    console.log(`CrashCard API listening on http://localhost:${env.PORT}`);
   });
-});
 
-app.use(errorHandler);
-
-app.listen(env.PORT, () => {
-  console.log(getCoreReadyMessage("apps/api"));
-  console.log(`CrashCard API listening on http://localhost:${env.PORT}`);
-});
+  if (env.RUN_WORKER) {
+    startQueueWorker(env).catch((err: unknown) => {
+      console.error("Embedded worker failed:", err instanceof Error ? err.message : "Unknown error");
+    });
+  }
+}

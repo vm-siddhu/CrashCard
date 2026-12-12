@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { loadEnv } from "../config/env.js";
+import { memoryRateLimiter } from "../middleware/rateLimit.js";
 import { validateBody } from "../middleware/validate.js";
 import {
   createFixMemory,
@@ -51,6 +52,11 @@ function requireDeviceId(req: Request, res: Response): string | null {
 }
 
 export const memoryRouter = Router();
+
+memoryRouter.use("/memory", memoryRateLimiter, (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
 
 memoryRouter.get("/memory/match", async (req, res, next) => {
   try {

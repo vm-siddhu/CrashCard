@@ -3,11 +3,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Link, Route, Routes, useNavigate } from "react-router-dom";
 import { ThemeContext, applyTheme, getInitialTheme, saveTheme, type ThemeMode } from "@/lib/theme";
 import { AboutPage } from "@/pages/AboutPage";
-import { AnalyzePage } from "@/pages/AnalyzePage";
 import { CardPage } from "@/pages/CardPage";
+import { HomePage } from "@/pages/HomePage";
+import { IncidentDetailPage } from "@/pages/IncidentDetailPage";
+import { IncidentsPage } from "@/pages/IncidentsPage";
 import { MemoryPage } from "@/pages/MemoryPage";
-import { ResultsPage, type AnalysisViewData } from "@/pages/ResultsPage";
+import { ResultPage } from "@/pages/ResultPage";
+import { type AnalysisViewData } from "@/pages/ResultsPage";
 import { ReviewPage, type ReviewData } from "@/pages/ReviewPage";
+import { SettingsPage } from "@/pages/SettingsPage";
+import { TryPage } from "@/pages/TryPage";
 import type { WorkerRequest, WorkerResponse } from "@/workers/analyze.worker";
 
 function isWorkerResponse(value: unknown): value is WorkerResponse {
@@ -25,6 +30,7 @@ function CrashCardShell() {
   const workerRef = useRef<Worker | null>(null);
   const nextRequestIdRef = useRef(1);
   const pendingNavigatePathRef = useRef<string | null>(null);
+  const pendingAutoAnalyzeRef = useRef(false);
   const lastAnalyzedTextRef = useRef<string>("");
 
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
@@ -62,6 +68,7 @@ function CrashCardShell() {
       if (msg.type === "ERROR") {
         setWorkerError(msg.message);
         pendingNavigatePathRef.current = null;
+        pendingAutoAnalyzeRef.current = false;
         return;
       }
 
@@ -75,6 +82,20 @@ function CrashCardShell() {
           matches: msg.matches,
           elapsedMs: msg.elapsedMs
         });
+        if (pendingAutoAnalyzeRef.current && workerRef.current) {
+          pendingAutoAnalyzeRef.current = false;
+          const analyzeId = nextRequestIdRef.current++;
+          lastAnalyzedTextRef.current = msg.result.text;
+          pendingNavigatePathRef.current = "/results";
+          setIsBusy(true);
+          workerRef.current.postMessage({
+            type: "ANALYZE",
+            requestId: analyzeId,
+            scrubbedText: msg.result.text,
+            runScope: "last"
+          } satisfies WorkerRequest);
+          return;
+        }
       } else if (msg.type === "ANALYZE_RESULT") {
         setAnalysisData({
           scrubbedText: lastAnalyzedTextRef.current,
@@ -154,8 +175,22 @@ function CrashCardShell() {
     setWorkerError(null);
   }
 
-  function handleRunScrub(textToScrub: string): void {
-    dispatchScrub(textToScrub, allowUnmasked, manualMasks, true);
+  const handleScrubInPlace = useCallback(
+    (textToScrub: string) => {
+      dispatchScrub(textToScrub, allowUnmasked, manualMasks, false);
+    },
+    [dispatchScrub, allowUnmasked, manualMasks]
+  );
+
+  function handleOpenSample(sampleText: string): void {
+    setRawText(sampleText);
+    setAllowUnmasked([]);
+    setManualMasks([]);
+    setReviewData(null);
+    setAnalysisData(null);
+    setWorkerError(null);
+    pendingAutoAnalyzeRef.current = true;
+    dispatchScrub(sampleText, [], [], false);
   }
 
   function handleToggleUnmaskValue(rawValue: string): void {
@@ -196,7 +231,7 @@ function CrashCardShell() {
         <header className="border-b border-[var(--border)] bg-[var(--card)]">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <Link to="/" className="flex items-center gap-2 font-semibold">
-              <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              <ShieldCheck className="h-5 w-5 text-[var(--accent)]" />
               <span>CrashCard</span>
             </Link>
 
@@ -206,10 +241,13 @@ function CrashCardShell() {
                 className="flex flex-wrap items-center gap-4 text-xs font-medium text-[var(--muted-foreground)]"
               >
                 <Link to="/" className="hover:text-[var(--foreground)]">
-                  Analyze
+                  Home
                 </Link>
-                <Link to="/review" className="hover:text-[var(--foreground)]">
-                  Review
+                <Link to="/try" className="hover:text-[var(--foreground)]">
+                  Try
+                </Link>
+                <Link to="/incidents" className="hover:text-[var(--foreground)]">
+                  Incidents
                 </Link>
                 <Link to="/results" className="hover:text-[var(--foreground)]">
                   Results
@@ -217,8 +255,11 @@ function CrashCardShell() {
                 <Link to="/memory" className="hover:text-[var(--foreground)]">
                   Fix Memory
                 </Link>
+                <Link to="/settings" className="hover:text-[var(--foreground)]">
+                  Settings
+                </Link>
                 <Link to="/about" className="hover:text-[var(--foreground)]">
-                  About / Privacy
+                  About
                 </Link>
               </nav>
 
@@ -239,13 +280,24 @@ function CrashCardShell() {
           <Routes>
             <Route
               path="/"
+              element={<HomePage isBusy={isBusy} onOpenSample={handleOpenSample} />}
+            />
+            <Route
+              path="/try"
               element={
-                <AnalyzePage
+                <TryPage
                   rawText={rawText}
-                  isScrubbing={isBusy}
+                  reviewData={reviewData}
+                  allowUnmasked={allowUnmasked}
+                  manualMasks={manualMasks}
+                  isBusy={isBusy}
                   workerError={workerError}
                   onChangeRawText={handleChangeRawText}
-                  onRunScrub={handleRunScrub}
+                  onScrubInPlace={handleScrubInPlace}
+                  onToggleUnmaskValue={handleToggleUnmaskValue}
+                  onAddManualMask={handleAddManualMask}
+                  onRemoveManualMask={handleRemoveManualMask}
+                  onAnalyzeScrubbed={handleAnalyzeScrubbed}
                 />
               }
             />
@@ -267,7 +319,7 @@ function CrashCardShell() {
             <Route
               path="/results"
               element={
-                <ResultsPage
+                <ResultPage
                   analysisData={analysisData}
                   redactionCounts={reviewData?.result.counts ?? {}}
                   isBusy={isBusy}
@@ -276,20 +328,15 @@ function CrashCardShell() {
               }
             />
             <Route path="/c/:id" element={<CardPage />} />
+            <Route path="/incidents" element={<IncidentsPage />} />
+            <Route path="/incidents/:id" element={<IncidentDetailPage />} />
             <Route path="/memory" element={<MemoryPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/privacy" element={<AboutPage />} />
             <Route
               path="*"
-              element={
-                <AnalyzePage
-                  rawText={rawText}
-                  isScrubbing={isBusy}
-                  workerError={workerError}
-                  onChangeRawText={handleChangeRawText}
-                  onRunScrub={handleRunScrub}
-                />
-              }
+              element={<HomePage isBusy={isBusy} onOpenSample={handleOpenSample} />}
             />
           </Routes>
         </main>
