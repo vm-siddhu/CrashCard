@@ -13,6 +13,7 @@ import { type AnalysisViewData } from "@/pages/ResultsPage";
 import { ReviewPage, type ReviewData } from "@/pages/ReviewPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { TryPage } from "@/pages/TryPage";
+import { UploadPage } from "@/pages/UploadPage";
 import type { WorkerRequest, WorkerResponse } from "@/workers/analyze.worker";
 
 function isWorkerResponse(value: unknown): value is WorkerResponse {
@@ -249,6 +250,9 @@ function CrashCardShell() {
                 <Link to="/incidents" className="hover:text-[var(--foreground)]">
                   Incidents
                 </Link>
+                <Link to="/upload" className="hover:text-[var(--foreground)]">
+                  Upload
+                </Link>
                 <Link to="/results" className="hover:text-[var(--foreground)]">
                   Results
                 </Link>
@@ -330,6 +334,7 @@ function CrashCardShell() {
             <Route path="/c/:id" element={<CardPage />} />
             <Route path="/incidents" element={<IncidentsPage />} />
             <Route path="/incidents/:id" element={<IncidentDetailPage />} />
+            <Route path="/upload" element={<UploadPage />} />
             <Route path="/memory" element={<MemoryPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/about" element={<AboutPage />} />

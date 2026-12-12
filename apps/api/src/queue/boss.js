@@ -4,6 +4,7 @@ import { HttpError } from "../middleware/errorHandler.js";
 
 export const INGEST_QUEUE = "ingest-events";
 export const INGEST_DLQ = "ingest-events-dlq";
+export const UPLOAD_QUEUE = "process-upload";
 
 let bossInstance = null;
 let startPromise = null;
@@ -34,6 +35,11 @@ export async function getStartedBoss(env) {
       retryBackoff: true,
       deadLetter: INGEST_DLQ
     });
+    await boss.createQueue(UPLOAD_QUEUE, {
+      retryLimit: 2,
+      retryDelay: 10,
+      retryBackoff: true
+    });
 
     bossInstance = boss;
     return boss;
@@ -51,6 +57,15 @@ export async function sendIngestBatch(env, payload) {
     retryDelay: 5,
     retryBackoff: true,
     deadLetter: INGEST_DLQ
+  });
+}
+
+export async function sendUploadJob(env, payload) {
+  const boss = await getStartedBoss(env);
+  return boss.send(UPLOAD_QUEUE, payload, {
+    retryLimit: 2,
+    retryDelay: 10,
+    retryBackoff: true
   });
 }
 

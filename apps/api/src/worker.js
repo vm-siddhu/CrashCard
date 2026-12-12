@@ -2,8 +2,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getCoreReadyMessage } from "@crashcard/core";
 import { hasUsableDatabaseUrl, loadEnv } from "./config/env.js";
-import { getStartedBoss, INGEST_DLQ, INGEST_QUEUE, stopBoss } from "./queue/boss.js";
+import { getStartedBoss, INGEST_DLQ, INGEST_QUEUE, UPLOAD_QUEUE, stopBoss } from "./queue/boss.js";
 import { processIngestJob, recordDeadLetterJob } from "./queue/ingestHandler.js";
+import { processUploadJob } from "./queue/uploadHandler.js";
 
 export async function startQueueWorker(env = loadEnv()) {
   if (!hasUsableDatabaseUrl(env)) {
@@ -24,7 +25,13 @@ export async function startQueueWorker(env = loadEnv()) {
     }
   });
 
-  console.log("CrashCard queue worker listening on ingest-events.");
+  await boss.work(UPLOAD_QUEUE, { batchSize: 1 }, async (jobs) => {
+    for (const job of jobs) {
+      await processUploadJob(env, job);
+    }
+  });
+
+  console.log("CrashCard queue worker listening on ingest-events and process-upload.");
   return boss;
 }
 
