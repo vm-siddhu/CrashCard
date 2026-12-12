@@ -13,7 +13,7 @@ const envSchema = z.object({
   SUPABASE_URL: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   SUPABASE_SERVICE_ROLE_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   GEMINI_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
-  GEMINI_MODEL: z.string().min(1).default("gemini-2.5-flash"),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   AI_DAILY_GLOBAL_LIMIT: z.coerce.number().int().positive().default(200),
   AI_DAILY_IP_LIMIT: z.coerce.number().int().positive().default(20),
   CLEANUP_SECRET: z.preprocess(emptyToUndefined, z.string().min(1).optional())

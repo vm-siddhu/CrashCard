@@ -3,10 +3,8 @@ import {
   getKnownErrorById,
   type AnalysisResult,
   type CardPayload,
-  type Confidence,
   type Diagnosis,
   type FixMemory,
-  type Severity,
   type TriggerCandidate,
   type TriggerFingerprint
 } from "@crashcard/core";
@@ -27,13 +25,18 @@ import {
   RotateCw,
   Share2,
   Sparkles,
-  Terminal,
   ThumbsDown,
   ThumbsUp,
   Wrench
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  DiagnosisCard,
+  confidenceBadgeClass,
+  severityBadgeClass
+} from "@/components/DiagnosisCard";
+import { LogContextViewer } from "@/components/LogContextViewer";
 import { ResolveModal } from "@/components/ResolveModal";
 import { ShareCardModal } from "@/components/ShareCardModal";
 import { TimelineChart } from "@/components/TimelineChart";
@@ -72,61 +75,9 @@ type AiFetchState =
   | { status: "ready"; data: AnalyzeApiResponse }
   | { status: "error"; message: string };
 
-function confidenceBadgeClass(confidence: Confidence): string {
-  if (confidence === "high") {
-    return "border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-200";
-  }
-  if (confidence === "medium") {
-    return "border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-200";
-  }
-  return "border-rose-300 bg-rose-100 text-rose-900 dark:border-rose-700 dark:bg-rose-950/70 dark:text-rose-200";
-}
-
-function severityBadgeClass(severity: Severity): string {
-  if (severity === "FATAL") {
-    return "border-red-400 bg-red-100 text-red-900 dark:border-red-700 dark:bg-red-950/70 dark:text-red-200";
-  }
-  if (severity === "ERROR") {
-    return "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950/50 dark:text-rose-200";
-  }
-  if (severity === "WARN") {
-    return "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200";
-  }
-  return "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300";
-}
-
 function formatUtcTimestamp(ts: number | undefined): string | null {
   if (ts === undefined) return null;
   return new Date(ts).toISOString().replace("T", " ").replace(".000Z", " UTC");
-}
-
-function ContextLinesBlock({ candidate }: { candidate: TriggerCandidate }) {
-  return (
-    <div className="mt-3 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-xs leading-relaxed text-slate-200">
-      {candidate.contextLines.map((line) => {
-        const isTriggerLine = line.lineNumber === candidate.pattern.firstLine;
-        return (
-          <div
-            key={line.lineNumber}
-            className={
-              isTriggerLine
-                ? "-mx-3 flex items-start border-l-2 border-red-500 bg-red-950/60 px-3 py-0.5 text-red-100"
-                : "flex items-start py-0.5"
-            }
-          >
-            <span
-              className={`inline-block w-12 shrink-0 select-none pr-3 text-right ${
-                isTriggerLine ? "text-red-300" : "text-slate-500"
-              }`}
-            >
-              {line.lineNumber}
-            </span>
-            <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{line.text}</span>
-          </div>
-        );
-      })}
-    </div>
-  );
 }
 
 export function ResultsPage({
@@ -652,61 +603,15 @@ export function ResultsPage({
                     </div>
                   )}
 
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-semibold">{aiState.data.diagnosis.headline}</h3>
-                      <Badge className={confidenceBadgeClass(aiState.data.diagnosis.confidence)}>
-                        {aiState.data.diagnosis.confidence} confidence
-                      </Badge>
-                    </div>
-                    <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300">
-                      {aiState.data.diagnosis.explanation}
-                    </p>
-                    <p className="mt-1.5 text-xs text-[var(--muted-foreground)]">
-                      <strong>Why this is the trigger:</strong>{" "}
-                      {aiState.data.diagnosis.whyThisIsTheTrigger}
-                    </p>
-                  </div>
-
-                  {aiState.data.diagnosis.evidenceLines.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="text-[var(--muted-foreground)]">Evidence lines:</span>
-                      {aiState.data.diagnosis.evidenceLines.map((ln) => (
-                        <Badge key={ln} variant="outline">
-                          Line {ln}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-3.5">
-                    <div className="text-xs font-semibold">
-                      {aiState.data.source === "ai"
+                  <DiagnosisCard
+                    diagnosis={aiState.data.diagnosis}
+                    fixesLabel={
+                      aiState.data.source === "ai"
                         ? "Suggested fixes (AI-generated, double-check before running)"
-                        : "Suggested fixes (Rule-based fallback)"}
-                    </div>
-                    <ul className="space-y-2 text-xs">
-                      {aiState.data.diagnosis.fixes.map((fix, idx) => (
-                        <li
-                          key={idx}
-                          className="rounded-md border border-[var(--border)] bg-[var(--card)] p-2.5"
-                        >
-                          <div>{fix.step}</div>
-                          {fix.command && (
-                            <div className="mt-1.5 flex items-center gap-1.5 rounded bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-slate-100">
-                              <Terminal className="h-3 w-3 shrink-0 text-slate-400" />
-                              <span>{fix.command}</span>
-                            </div>
-                          )}
-                          {fix.caution && (
-                            <div className="mt-1 text-[11px] text-amber-800 dark:text-amber-300">
-                              Caution: {fix.caution}
-                            </div>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                        : "Suggested fixes (Rule-based fallback)"
+                    }
+                    showEvidenceLines
+                  />
                 </div>
               )}
             </div>
@@ -740,7 +645,10 @@ export function ResultsPage({
                 {trigger.pattern.sample}
               </div>
 
-              <ContextLinesBlock candidate={trigger} />
+              <LogContextViewer
+                contextLines={trigger.contextLines}
+                triggerLine={trigger.pattern.firstLine}
+              />
 
               {knownError && (
                 <div className="mt-5 rounded-lg border border-[var(--border)] bg-[var(--muted)] p-4">
@@ -792,7 +700,12 @@ export function ResultsPage({
                   </Button>
                 </div>
                 <div className="mt-2 font-mono text-xs">{runnerUp.pattern.sample}</div>
-                {runnerUpExpanded && <ContextLinesBlock candidate={runnerUp} />}
+                {runnerUpExpanded && (
+                  <LogContextViewer
+                    contextLines={runnerUp.contextLines}
+                    triggerLine={runnerUp.pattern.firstLine}
+                  />
+                )}
               </div>
             )}
 

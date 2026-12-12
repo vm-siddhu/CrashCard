@@ -1,8 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { scrub, type CardPayload } from "@crashcard/core";
+import type { CardPayload } from "@crashcard/core";
 import type { AppEnv } from "../config/env.js";
 import { getSupabaseAdminClient } from "../lib/supabase.js";
 import { HttpError } from "../middleware/errorHandler.js";
+import { scrubStringsRecursively } from "./scrubPayload.js";
 
 export interface DebugCardRecord {
   id: string;
@@ -23,44 +24,14 @@ interface DebugCardDbRow {
   view_count: number;
 }
 
-function scrubAllStringsRecursively(
-  value: unknown,
-  addedCounts: Record<string, number>
-): unknown {
-  if (typeof value === "string") {
-    const scrubbed = scrub(value);
-    for (const [category, count] of Object.entries(scrubbed.counts)) {
-      addedCounts[category] = (addedCounts[category] ?? 0) + count;
-    }
-    return scrubbed.text;
-  }
-
-  if (Array.isArray(value)) {
-    return value.map((item) => scrubAllStringsRecursively(item, addedCounts));
-  }
-
-  if (typeof value === "object" && value !== null) {
-    const result: Record<string, unknown> = {};
-    for (const [key, fieldValue] of Object.entries(value)) {
-      if (fieldValue !== undefined) {
-        result[key] = scrubAllStringsRecursively(fieldValue, addedCounts);
-      }
-    }
-    return result;
-  }
-
-  return value;
-}
-
 export function scrubCardPayloadSafetyNet(
   payload: CardPayload,
   incomingSummary: Record<string, number>
 ): { scrubbedPayload: CardPayload; redactionSummary: Record<string, number> } {
-  const extraCounts: Record<string, number> = {};
-  const scrubbedPayload = scrubAllStringsRecursively(payload, extraCounts) as CardPayload;
+  const { scrubbed: scrubbedPayload, addedCounts } = scrubStringsRecursively(payload);
 
   const mergedSummary: Record<string, number> = { ...incomingSummary };
-  for (const [category, count] of Object.entries(extraCounts)) {
+  for (const [category, count] of Object.entries(addedCounts)) {
     if (count > 0) {
       mergedSummary[category] = (mergedSummary[category] ?? 0) + count;
     }

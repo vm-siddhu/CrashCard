@@ -9,12 +9,19 @@ import {
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import type { AppEnv } from "../config/env.js";
+import { scrubStringsRecursively } from "./scrubPayload.js";
 
 export interface AnalyzeShortlistPayload {
   candidates: TriggerCandidate[];
   topPatterns: PatternSummary[];
   toolHint?: string;
   ruleConfidence: Confidence;
+}
+
+export function scrubShortlistPayload(
+  shortlist: AnalyzeShortlistPayload
+): AnalyzeShortlistPayload {
+  return scrubStringsRecursively(shortlist).scrubbed;
 }
 
 export interface CallLLMOptions<T> {
@@ -228,7 +235,9 @@ export async function generateAiDiagnosis(
   env: AppEnv,
   shortlist: AnalyzeShortlistPayload
 ): Promise<Diagnosis> {
-  const prompt = buildShortlistPrompt(shortlist);
+  // Defense-in-depth: guarantee shortlist strings are scrubbed even if called directly.
+  const safeShortlist = scrubShortlistPayload(shortlist);
+  const prompt = buildShortlistPrompt(safeShortlist);
   const rawDiagnosis = await callLLM({
     env,
     systemInstruction: DIAGNOSIS_SYSTEM_INSTRUCTION,
@@ -238,7 +247,7 @@ export async function generateAiDiagnosis(
     maxRetries: 1
   });
 
-  return verifyDiagnosisEvidence(rawDiagnosis, shortlist.candidates);
+  return verifyDiagnosisEvidence(rawDiagnosis, safeShortlist.candidates);
 }
 
 export function buildFallbackDiagnosis(shortlist: AnalyzeShortlistPayload): Diagnosis {

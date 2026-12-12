@@ -69,6 +69,23 @@ export async function createFixMemory(
     : null;
   const safeClassKey = input.classKey ? input.classKey.trim().slice(0, 64) || null : null;
 
+  // Guard against duplicate rapid inserts for the same device + exact fingerprint + note.
+  const duplicateCutoffIso = new Date(Date.now() - 60_000).toISOString();
+  const { data: recentDuplicate, error: dupErr } = await supabase
+    .from("fix_memories")
+    .select("*")
+    .eq("owner_id", input.ownerId)
+    .eq("exact_key", input.exactKey)
+    .eq("note", safeNote)
+    .gte("created_at", duplicateCutoffIso)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle<FixMemoryDbRow>();
+
+  if (!dupErr && recentDuplicate) {
+    return mapDbRowToFixMemory(recentDuplicate);
+  }
+
   const { data, error } = await supabase
     .from("fix_memories")
     .insert({

@@ -29,3 +29,18 @@ export const createCardRateLimiter = rateLimit({
     });
   }
 });
+
+export const memoryRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({
+      error: {
+        code: "RATE_LIMITED",
+        message: "Too many Fix Memory requests. Please wait a minute and try again."
+      }
+    });
+  }
+});

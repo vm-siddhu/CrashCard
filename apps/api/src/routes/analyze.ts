@@ -15,6 +15,7 @@ import { filterDangerousDiagnosisCommands } from "../services/commandFilter.js";
 import {
   buildFallbackDiagnosis,
   generateAiDiagnosis,
+  scrubShortlistPayload,
   type AnalyzeShortlistPayload
 } from "../services/llm.js";
 
@@ -33,7 +34,9 @@ analyzeRouter.post(
   validateBody(AnalyzeRequestSchema),
   async (req, res) => {
     const env = loadEnv();
-    const shortlist = req.body as AnalyzeShortlistPayload;
+    // Re-scrub every incoming candidate, context line, and pattern summary on the server
+    // BEFORE cache lookup, fallback, or sending to Gemini.
+    const shortlist = scrubShortlistPayload(req.body as AnalyzeShortlistPayload);
     const cacheKey = hashShortlistPayload(shortlist);
 
     const cached = getCachedDiagnosis(cacheKey);
