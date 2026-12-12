@@ -9,6 +9,7 @@ import { MemoryPage } from "@/pages/MemoryPage";
 import { ResultPage } from "@/pages/ResultPage";
 import { type AnalysisViewData } from "@/pages/ResultsPage";
 import { ReviewPage, type ReviewData } from "@/pages/ReviewPage";
+import { SettingsPage } from "@/pages/SettingsPage";
 import { TryPage } from "@/pages/TryPage";
 import type { WorkerRequest, WorkerResponse } from "@/workers/analyze.worker";
 
@@ -249,6 +250,9 @@ function CrashCardShell() {
                 <Link to="/memory" className="hover:text-[var(--foreground)]">
                   Fix Memory
                 </Link>
+                <Link to="/settings" className="hover:text-[var(--foreground)]">
+                  Settings
+                </Link>
                 <Link to="/about" className="hover:text-[var(--foreground)]">
                   About
                 </Link>
@@ -320,6 +324,7 @@ function CrashCardShell() {
             />
             <Route path="/c/:id" element={<CardPage />} />
             <Route path="/memory" element={<MemoryPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/privacy" element={<AboutPage />} />
             <Route
