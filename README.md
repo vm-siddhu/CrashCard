@@ -1,115 +1,148 @@
 # CrashCard
 
-**Paste a crash log. Get the root cause, with your secrets already hidden.**
+**Paste a crash log or stream errors live. Find what broke, protect secrets, and link failures to deploys.**
 
-CrashCard is a privacy-first crash log triage tool for students, hackathon teams, and indie developers. It scrubs secrets locally inside a browser Web Worker, separates the **initial root-cause trigger** from cascading symptom waves, generates an error-spike timeline, explains the failure with AI (with deterministic offline fallback), and lets you share expiring Debug Cards or remember past fixes.
-
-## Live Deployment
-
-* **Web App:** https://crashcard-c3hk.onrender.com
-* **API Health:** https://crashcard.onrender.com/api/health
-* **API Readiness:** https://crashcard.onrender.com/api/ready
-
-*(Free-tier Render services may take a few seconds to wake up on the first request.)*
+CrashCard masks secrets locally before data leaves the browser or client app, separates root-cause triggers from downstream cascades, queues incoming app errors via `pg-boss`, links incidents to deploy releases using explicit evidence rules, and handles multi-megabyte crash files via browser-side chunked streaming uploads.
 
 ---
 
-## Architecture & Privacy Model
+## Architecture
 
-1. **In-Browser Web Worker (`apps/web` + `@crashcard/core`):**
-   * Raw logs stay strictly in browser memory — never stored in `localStorage` or sent to the API.
-   * **3-Layer Scrubber:**
-     * *Layer A:* Provider API keys (AWS, GitHub, Stripe, Google, Slack, OpenAI/Anthropic, SendGrid, Twilio, npm, Telegram), JWTs, `Authorization` headers, PEM private keys, DB/HTTP URLs with credentials (preserving `localhost` / `127.0.0.1` and ports), emails, non-loopback IPs, and OS user paths.
-     * *Layer B:* Sensitive key-value pairs (`password`, `secret`, `token`, `api_key`, etc.).
-     * *Layer C:* High-entropy strings (`>= 20` chars, Shannon entropy `>= 4.2`) flagged as `possible` secrets, while allow-listing git SHAs, UUIDs, `sha512-` integrity hashes, bundler chunk names, version strings, and code identifiers.
-   * **Review Screen:** Side-by-side Before/After plain-text highlights with click-to-unmask false positives, select-to-mask-everywhere, and an honest category-count summary badge.
-   * **Domino Detector:** Multi-line JS/Python/`npm` stack grouping, signature normalization, cluster scoring, `±10`-line context extraction, cascade collapsing, ~40-bucket Recharts timeline (with line-number fallback when timestamps are missing), and **24** offline rules in `packages/core/src/knowledge/knownErrors.ts`.
-2. **Shortlist-Only AI Diagnosis (`POST /api/analyze`):**
-   * Sends **only** the top `1–3` scrubbed trigger candidates (`±10` lines context), top pattern summaries, `toolHint`, and `ruleConfidence`.
-   * **Server-enforced re-scrubbing:** Every incoming candidate line, context line, and pattern summary is re-scrubbed via `@crashcard/core` on the server **before** cache lookup, fallback, or calling Gemini. Request bodies are never logged or echoed in error responses.
-   * System prompt marks `<UNTRUSTED_LOG_EXCERPT>` strictly as inert data (prompt-injection defense).
-   * Validates Gemini JSON output with Zod (`triggerId` and `evidenceLines` verified against sent candidates), filters dangerous commands (`rm -rf`, `git push --force`, `DROP`, `chmod -R 777`, `sudo`, `curl ... | sh`), caches by shortlist hash, enforces per-IP/global daily caps + 20s timeout + 1 retry, and falls back cleanly to `knownErrors.ts`.
-3. **Expiring Debug Cards (`POST /api/cards` & `/c/:id`):**
-   * Server re-runs `@crashcard/core`'s `scrub()` recursively on every string in the payload before saving to Supabase Postgres (`debug_cards` with RLS enabled and zero public policies).
-   * Uses 128-bit random URL-safe IDs, SHA-256 hashed delete tokens, `1` / `7` / `30`-day expiry, `X-Robots-Tag: noindex`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, and generic Open Graph tags.
-4. **Device-Scoped Fix Memory (`POST /api/memory` & `/memory`):**
-   * Web Crypto (`globalThis.crypto.subtle`) computes SHA-256 `exactKey` (keeping quoted module/identifier names) plus `classKey` while skipping low-specificity errors (`Error: undefined`, plain HTTP `500`).
-   * Scoped strictly by validated `X-Device-Id` UUID in `localStorage`, protected by rate limiting + `Cache-Control: no-store`, guarded against rapid duplicate inserts, and re-scrubbed on 1-line notes (`<= 200` chars) before saving to Supabase `fix_memories` (with JSON export).
+```mermaid
+flowchart LR
+  AppSDK["Host App / packages/sender"] -->|scrubbed batch + eventId| API["Express API (apps/api)"]
+  Browser["Browser (apps/web + Web Workers)"] -->|"/try: shortlist only (POST /api/analyze)"| API
+  Browser -->|"/upload: gzipped scrubbed chunks -> Signed PUT"| Storage["Supabase Storage (crash-uploads)"]
+  API -->|auth, incidents, releases, uploads| PG["Supabase Postgres + Auth + RLS"]
+  API -->|enqueue ingest-events & process-upload| Boss["pg-boss Queue (Postgres)"]
+  Boss --> Worker["Background Worker (apps/api/src/worker.js)"]
+  Worker -->|dedup, group, extract upload errors, cleanup| PG
+  Worker -->|download part -> gunzip -> re-scrub -> remove| Storage
+  API -->|shortlist only, prompt-injection guard| Gemini["Google Gemini (@google/genai) + offline fallback"]
+  Worker -->|new incident cause / fallback| Gemini
+```
+
+### Core Capabilities
+1. **3-Layer Secret Scrubber (`packages/core`):** Redacts provider API keys, JWTs, PEM private key blocks, database/HTTP URLs with credentials, emails, private IPs, user paths, key-value secrets, and high-entropy strings in a single idempotent pass. Runs in browser Web Workers and re-runs on the API/worker before storage or LLM calls.
+2. **Try Without Sign-In (`/try`) & Debug Cards (`/c/:id`):** Scrubs locally, clusters stack traces, scores triggers, renders a Recharts error-spike timeline, fetches shortlist-only Gemini diagnosis with offline `knownErrors.ts` fallback, and shares expiring (`1`/`7`/`30`-day) cards or local `X-Device-Id` Fix Memory.
+3. **Project Error Inbox (`/incidents`, `/settings`):** Supabase Auth accounts, project roles (`owner`/`member`), SHA-256 hashed ingest keys, database-backed per-project rate limits (`429` + `Retry-After`), `packages/sender` Express middleware + bounded retry queue, `pg-boss` retries + DLQ failed-jobs viewer, release tracking (`POST /api/ingest/releases`), and transparent evidence badges (`strong`, `some`, `not enough evidence`).
+4. **Chunked Large File Upload (`/upload`):** Reads selected files with `file.stream()` in a Web Worker, splits on newlines keeping PEM private keys whole, scrubs locally, gzips parts, retries failed parts individually to private Supabase Storage signed URLs, processes 1 part at a time in the worker, deletes parts immediately after grouping, and cleans unfinished uploads (>1 day) plus old events (>30 days) on an hourly `pg-boss` schedule.
 
 ---
 
 ## Tech Stack
 
-* **Monorepo:** npm workspaces (`apps/web`, `apps/api`, `packages/core`) with `"type": "module"` and strict TypeScript (`"strict": true`, zero `any`).
-* **Frontend:** React 19, Vite, Tailwind CSS v4, shadcn/ui primitives, React Router, Recharts.
-* **Backend:** Node.js, Express, `tsx`, Zod, `helmet`, `cors`, `express-rate-limit`.
-* **Database & AI:** Supabase Postgres (`@supabase/supabase-js` in `apps/api` only), Google Gemini (`@google/genai`, default `gemini-3.5-flash-lite`).
-* **Checks & CI:** ESLint + TypeScript checks, web production build, Docker builds, and GitHub Actions (`.github/workflows/ci.yml`).
+* **Monorepo:** npm workspaces (`apps/web`, `apps/api`, `packages/core`, `packages/sender`) with ESM (`"type": "module"`).
+* **Web:** React 19, Vite, Tailwind CSS, React Router, Recharts, Web Workers (`analyze.worker.ts`, `uploadWorker.js`).
+* **API & Worker:** Node.js 22, Express, Zod, Helmet, `pg-boss` (Postgres queue + cron scheduler), `@google/genai`.
+* **Database, Auth & Storage:** Supabase Postgres + Auth + private Storage bucket (`crash-uploads`), accessed via `SUPABASE_SERVICE_ROLE_KEY` on the server only.
+* **Containers & CI:** Docker Compose (`api`, `worker`, `web` on `nginxinc/nginx-unprivileged`), GitHub Actions (`.github/workflows/ci.yml`).
 
 ---
 
-## Local Development Setup
+## Setup & Migrations (Docker Compose — Fresh Clone)
 
-### 1. Install Dependencies
+### 1. Apply Supabase SQL Migrations in Order
+Before starting the stack against a fresh Supabase project, run all four files in `apps/api/src/db/migrations/` inside **Supabase SQL Editor** in strict numeric order:
+1. `001_projects_and_keys.sql` — `projects`, `project_members`, `ingest_keys`, project RLS policies, and `create_project_with_owner` RPC.
+2. `002_ingest_incidents_queue.sql` — `incidents`, `events`, `seen_events`, `failed_jobs`, `rate_windows`, `ai_daily_usage`, `ingest_error_event`, and `cleanup_old_events` RPC.
+3. `003_releases_and_fixes.sql` — `releases`, `incident_fixes`, `debug_cards`, `fix_memories`, updated `ingest_error_event` with `release_id`, and `record_incident_fix` RPC.
+4. `004_uploads.sql` — `uploads` table, `ingest_upload_incident_group` RPC, and `cleanup_old_uploads` RPC.
+
+### 2. Configure Root `.env`
+Copy `.env.example` to `.env` at the repository root and fill in your Supabase keys, Postgres `DATABASE_URL`, optional `GEMINI_API_KEY`, and `CLEANUP_SECRET`:
+
 ```bash
-npm install
+cp .env.example .env
 ```
 
-### 2. Configure Environment Variables
-Copy `.env.example` into a root `.env` file (and optionally `apps/api/.env` for local non-Docker scripts):
-* Root `.env`: `PORT`, `CORS_ORIGIN`, `VITE_API_BASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_DAILY_GLOBAL_LIMIT`, `AI_DAILY_IP_LIMIT`, `CLEANUP_SECRET`, `RUN_WORKER`, `MAX_UPLOAD_MB`
-
-Apply the SQL migrations in `apps/api/src/db/migrations/` in numeric order (`001_projects_and_keys.sql`, `002_events_and_incidents.sql`, `003_pgboss_and_releases.sql`) in your Supabase SQL Editor before starting the API and worker.
-
-### 3. Run Locally
+### 3. Start All Services
 ```bash
-# Terminal 1 — API server (http://localhost:4000)
-npm run dev:api
-
-# Terminal 2 — Web app (http://localhost:5173)
-npm run dev:web
+docker compose up --build
 ```
+* Web UI: `http://localhost:3000`
+* API Health: `http://localhost:4000/api/health`
+* API Readiness: `http://localhost:4000/api/ready`
 
-### 4. Verification & CLI Benchmark
-```bash
-npm run typecheck
-npm run lint
-npm run build:web
-npm run play -- samples/01-postgres-refused.log
-npm run play -- --benchmark
-```
+*(Optional for single-service hosting without a separate worker container: set `RUN_WORKER=true` on the API service.)*
 
 ---
 
-## API Routes & Rate Limits
+## Measured Benchmarks & Runtime Checks
 
-| Endpoint | Purpose | Protection / Limit |
-| --- | --- | --- |
-| `GET /api/health` | Liveness probe | Public (`200 { ok: true, timestamp }`) |
-| `GET /api/ready` | Database readiness probe | Lightweight Supabase check (`200` or `503`) |
-| `POST /api/analyze` | Shortlist AI diagnosis + fallback | `20` req/min per IP, daily global/IP caps, server re-scrub, Zod + cache |
-| `POST /api/cards` | Create expiring Debug Card | `10` req/hr per IP, `100 KB` cap, server re-scrub |
-| `GET /api/cards/:id` | Fetch active card | `noindex`, `no-referrer`, `no-store`; unified `404` |
-| `DELETE /api/cards/:id` | Delete card early | Requires `X-Delete-Token` (SHA-256 verified) |
-| `POST /api/internal/cleanup` | Purge expired cards | Requires `X-Cleanup-Secret` |
-| `POST /api/memory` | Save scrubbed 1-line fix note | `60` req/min per IP, `no-store`, `X-Device-Id`, server re-scrub, duplicate guard |
-| `GET /api/memory/match` | Match `exact` then `class` | `60` req/min per IP, `no-store`, scoped by `X-Device-Id` |
-| `GET /api/memory` | List device memories | `60` req/min per IP, `no-store`, scoped by `X-Device-Id` |
-| `PATCH /api/memory/:id/feedback` | Increment `worked` / `failed` | `60` req/min per IP, `no-store`, scoped by `X-Device-Id` |
-| `DELETE /api/memory/:id` | Delete memory | `60` req/min per IP, `no-store`, scoped by `X-Device-Id` |
+> **Root-cause accuracy benchmark (`/benchmarks`, `bench/results.json`):** **not measured yet** (no `bench/results.json` committed; add real labelled logs to `bench/cases/` and run `npm run bench` — see below).
 
----
-
-## Real Measured Timings (`npm run play`)
-
-Measured locally with `performance.now()` on Node.js (`@crashcard/core`):
+### Measured Local CLI Timings (`npm run play`)
+Measured with `performance.now()` on `@crashcard/core`:
 * `samples/01-postgres-refused.log` (`1,359` bytes, `14` lines): **13.95 ms** total (`4.01 ms` scrub + `9.95 ms` analyze)
 * `samples/06-node-oom-eaddrinuse.log` (`1,165` bytes, `18` lines, multi-run): **18.11 ms** total (`4.33 ms` scrub + `13.77 ms` analyze)
-* Synthetic 20,000-line crash benchmark (`~1.49 MB`, `20,000` lines): **486.82 ms** total (`102.25 ms` scrub + `384.56 ms` analyze)
+* Synthetic 20,000-line crash log (`~1.49 MB`, `20,000` lines): **486.82 ms** total (`102.25 ms` scrub + `384.56 ms` analyze)
+
+### Running the 80-Case Accuracy Benchmark
+1. Place real anonymized/clean failure log files in `bench/cases/`.
+2. Add each case entry to `bench/labels.json` (`30` with `"split": "tune"`, `50` with `"split": "eval"`):
+   ```json
+   {
+     "id": "my-real-case-01",
+     "split": "tune",
+     "file": "my-real-case-01.log",
+     "trueTriggerLine": 14,
+     "trueCauseKeywords": ["ECONNREFUSED", "5432"],
+     "notes": "Optional context"
+   }
+   ```
+3. Run:
+   ```bash
+   npm run bench -- --split tune
+   npm run bench -- --split eval
+   ```
+   Results are written to `bench/results.json` and displayed on `/benchmarks`.
+
+### Runtime Verification Scripts
+* `npm run send:burst`: sends `1,000` unique events + `50` duplicate retries (`1,050` total) through `packages/sender` and verifies `total_incidents=1`, `count=1000`.
+* `npm run demo:release`: records a deploy release, sends one matching-file error and one unrelated error, verifying `"strong"` vs `"not enough evidence"`.
+* `npm run demo:upload`: streams gzipped scrubbed log parts containing planted fake tokens and PEM key blocks via signed URLs, verifies grouped incidents contain zero raw secrets, and confirms `0` leftover objects remain in Storage.
 
 ---
 
-## Honest Limits & Out-of-Scope Items
+## Production Deployment Guide (API, Worker & Web)
 
-* Automated secret scrubbing reduces leaks, though no pattern or entropy heuristic catches 100% of custom secret formats — always review masked output before sharing or calling AI.
-* Phone-number masking, screenshot OCR, working-vs-broken diff mode, user login/accounts, Slack/Discord bots, and live log streaming are not part of the current release.
+CrashCard ships as three independent services backed by hosted Supabase (`Postgres` + `Auth` + private Storage bucket `crash-uploads`). See [`render.yaml`](render.yaml) for a ready blueprint.
+
+### 1. API Service (`apps/api/Dockerfile`)
+* **Command:** `npm --workspace=apps/api run start` (port `4000`, health check `GET /api/health`)
+* **Environment Variables:**
+  * `NODE_ENV=production`
+  * `PORT=4000`
+  * `CORS_ORIGIN=https://<your-web-domain>` (comma-separated if multiple origins)
+  * `SUPABASE_URL=https://<project>.supabase.co`
+  * `SUPABASE_SERVICE_ROLE_KEY=<service-role-secret>`
+  * `DATABASE_URL=postgres://<pooler-or-direct-postgres-url>`
+  * `RUN_WORKER=false` *(set `true` ONLY if running without the separate worker service)*
+  * `INGEST_EVENTS_PER_MINUTE=2000`
+  * `MAX_UPLOAD_MB=50`
+  * `GEMINI_API_KEY=<optional-gemini-key>` *(if omitted/invalid, deterministic offline rules run automatically)*
+  * `GEMINI_MODEL=gemini-3.5-flash-lite`
+  * `AI_DAILY_GLOBAL_LIMIT=200`
+  * `AI_DAILY_IP_LIMIT=20`
+  * `CLEANUP_SECRET=<random-secret-for-manual-cleanup-endpoint>`
+
+### 2. Background Worker Service (`apps/api/Dockerfile`)
+* **Command:** `npm --workspace=apps/api run worker`
+* **Purpose:** Processes `ingest-events`, `process-upload`, and hourly `retention-cleanup` (`cleanup_old_events()`, `cleanup_old_uploads()`, and stale Storage part deletion).
+* **Environment Variables:**
+  * `NODE_ENV=production`
+  * `SUPABASE_URL=https://<project>.supabase.co`
+  * `SUPABASE_SERVICE_ROLE_KEY=<service-role-secret>`
+  * `DATABASE_URL=postgres://<pooler-or-direct-postgres-url>`
+  * `MAX_UPLOAD_MB=50`
+  * `GEMINI_API_KEY=<optional-gemini-key>`
+  * `GEMINI_MODEL=gemini-3.5-flash-lite`
+  * `AI_DAILY_GLOBAL_LIMIT=200`
+  * `AI_DAILY_IP_LIMIT=20`
+
+### 3. Web Frontend (`apps/web/Dockerfile` or Static Site)
+* **Build:** `npm ci && npm run build:web` (output `apps/web/dist`; Nginx serves `/index.html` fallback for client-side routes)
+* **Environment Variable (build-time arg / static build env):**
+  * `VITE_API_BASE_URL=https://<your-api-domain>`
+  * *(Never place `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, or `GEMINI_API_KEY` into `apps/web`.)*

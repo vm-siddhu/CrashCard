@@ -1,16 +1,23 @@
 services:
   - type: web
-    name: crashcard
-    runtime: node
-    plan: free
-    buildCommand: npm install
-    startCommand: npm run start:api
+    name: crashcard-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: PORT
+        value: "4000"
       - key: CORS_ORIGIN
         value: https://crashcard-c3hk.onrender.com
+      - key: RUN_WORKER
+        value: "false"
+      - key: INGEST_EVENTS_PER_MINUTE
+        value: "2000"
+      - key: MAX_UPLOAD_MB
+        value: "50"
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite
       - key: AI_DAILY_GLOBAL_LIMIT
@@ -21,15 +28,43 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      - key: DATABASE_URL
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: CLEANUP_SECRET
         sync: false
 
+  - type: worker
+    name: crashcard-worker
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    dockerCommand: npm --workspace=apps/api run worker
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MAX_UPLOAD_MB
+        value: "50"
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: AI_DAILY_GLOBAL_LIMIT
+        value: "200"
+      - key: AI_DAILY_IP_LIMIT
+        value: "20"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+
   - type: web
     name: crashcard-web
     runtime: static
-    buildCommand: npm install && npm run build:web
+    buildCommand: npm ci && npm run build:web
     staticPublishPath: apps/web/dist
     routes:
       - type: rewrite

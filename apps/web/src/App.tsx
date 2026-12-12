@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Link, Route, Routes, useNavigate } from "react-router-dom";
 import { ThemeContext, applyTheme, getInitialTheme, saveTheme, type ThemeMode } from "@/lib/theme";
 import { AboutPage } from "@/pages/AboutPage";
+import { BenchmarksPage } from "@/pages/BenchmarksPage";
 import { CardPage } from "@/pages/CardPage";
 import { HomePage } from "@/pages/HomePage";
 import { IncidentDetailPage } from "@/pages/IncidentDetailPage";
@@ -262,6 +263,9 @@ function CrashCardShell() {
                 <Link to="/settings" className="hover:text-[var(--foreground)]">
                   Settings
                 </Link>
+                <Link to="/benchmarks" className="hover:text-[var(--foreground)]">
+                  Benchmarks
+                </Link>
                 <Link to="/about" className="hover:text-[var(--foreground)]">
                   About
                 </Link>
@@ -337,6 +341,7 @@ function CrashCardShell() {
             <Route path="/upload" element={<UploadPage />} />
             <Route path="/memory" element={<MemoryPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/benchmarks" element={<BenchmarksPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/privacy" element={<AboutPage />} />
             <Route

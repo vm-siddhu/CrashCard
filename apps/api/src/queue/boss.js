@@ -5,6 +5,7 @@ import { HttpError } from "../middleware/errorHandler.js";
 export const INGEST_QUEUE = "ingest-events";
 export const INGEST_DLQ = "ingest-events-dlq";
 export const UPLOAD_QUEUE = "process-upload";
+export const CLEANUP_QUEUE = "retention-cleanup";
 
 let bossInstance = null;
 let startPromise = null;
@@ -40,6 +41,7 @@ export async function getStartedBoss(env) {
       retryDelay: 10,
       retryBackoff: true
     });
+    await boss.createQueue(CLEANUP_QUEUE);
 
     bossInstance = boss;
     return boss;
