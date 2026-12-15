@@ -5,6 +5,8 @@ import { ThemeContext, applyTheme, getInitialTheme, saveTheme, type ThemeMode } 
 import { AboutPage } from "@/pages/AboutPage";
 import { CardPage } from "@/pages/CardPage";
 import { HomePage } from "@/pages/HomePage";
+import { IncidentDetailPage } from "@/pages/IncidentDetailPage";
+import { IncidentsPage } from "@/pages/IncidentsPage";
 import { MemoryPage } from "@/pages/MemoryPage";
 import { ResultPage } from "@/pages/ResultPage";
 import { type AnalysisViewData } from "@/pages/ResultsPage";
@@ -244,6 +246,9 @@ function CrashCardShell() {
                 <Link to="/try" className="hover:text-[var(--foreground)]">
                   Try
                 </Link>
+                <Link to="/incidents" className="hover:text-[var(--foreground)]">
+                  Incidents
+                </Link>
                 <Link to="/results" className="hover:text-[var(--foreground)]">
                   Results
                 </Link>
@@ -323,6 +328,8 @@ function CrashCardShell() {
               }
             />
             <Route path="/c/:id" element={<CardPage />} />
+            <Route path="/incidents" element={<IncidentsPage />} />
+            <Route path="/incidents/:id" element={<IncidentDetailPage />} />
             <Route path="/memory" element={<MemoryPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/about" element={<AboutPage />} />

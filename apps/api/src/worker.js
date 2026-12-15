@@ -1,25 +1,60 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { getCoreReadyMessage } from "@crashcard/core";
-import { loadEnv } from "./config/env.js";
+import { hasUsableDatabaseUrl, loadEnv } from "./config/env.js";
+import { getStartedBoss, INGEST_DLQ, INGEST_QUEUE, stopBoss } from "./queue/boss.js";
+import { processIngestJob, recordDeadLetterJob } from "./queue/ingestHandler.js";
 
-function startWorker() {
+export async function startQueueWorker(env = loadEnv()) {
+  if (!hasUsableDatabaseUrl(env)) {
+    console.warn("DATABASE_URL is not configured; queue worker is idle.");
+    return null;
+  }
+
+  const boss = await getStartedBoss(env);
+  await boss.work(INGEST_QUEUE, { batchSize: 1 }, async (jobs) => {
+    for (const job of jobs) {
+      await processIngestJob(env, job);
+    }
+  });
+
+  await boss.work(INGEST_DLQ, { batchSize: 1 }, async (jobs) => {
+    for (const job of jobs) {
+      await recordDeadLetterJob(env, job);
+    }
+  });
+
+  console.log("CrashCard queue worker listening on ingest-events.");
+  return boss;
+}
+
+const isDirectExecution =
+  process.argv[1] !== undefined &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isDirectExecution) {
   const env = loadEnv();
-  const readyMessage = getCoreReadyMessage("apps/api worker");
-  console.log(readyMessage);
-  console.log(`Worker stub started (NODE_ENV=${env.NODE_ENV}); queue handlers arrive in Phase 4.`);
+  console.log(getCoreReadyMessage("apps/api worker"));
+  let keepAlive = null;
 
-  // Keep the worker process alive until Phase 4 attaches pg-boss handlers.
-  const heartbeat = setInterval(() => {
-    // Heartbeat interval intentionally silent to avoid log noise.
-  }, 30_000);
+  startQueueWorker(env)
+    .then((boss) => {
+      if (!boss) {
+        keepAlive = setInterval(() => {}, 30_000);
+      }
+    })
+    .catch((err) => {
+      console.error("Worker startup failed:", err instanceof Error ? err.message : "Unknown error");
+      process.exit(1);
+    });
 
-  function shutdown(signal) {
-    clearInterval(heartbeat);
+  async function shutdown(signal) {
+    if (keepAlive) clearInterval(keepAlive);
     console.log(`Worker received ${signal}, shutting down cleanly.`);
+    await stopBoss().catch(() => {});
     process.exit(0);
   }
 
-  process.on("SIGINT", () => shutdown("SIGINT"));
-  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => void shutdown("SIGINT"));
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
 }
-
-startWorker();

@@ -1,8 +1,10 @@
 import { LogOut } from "lucide-react";
 import { AuthFormCard } from "@/components/AuthFormCard";
+import { FailedJobsPanel } from "@/components/FailedJobsPanel";
 import { ProjectKeysPanel } from "@/components/ProjectKeysPanel";
 import { ProjectsListPanel } from "@/components/ProjectsListPanel";
 import { Button } from "@/components/ui/button";
+import { useProjectJobs } from "@/lib/useProjectJobs";
 import { useProjectSettings } from "@/lib/useProjectSettings";
 
 export function SettingsPage() {
@@ -12,6 +14,9 @@ export function SettingsPage() {
     keys, keysLoading, keysMutating, createdRawKey, setCreatedRawKey, keysError,
     handleSignOut, handleAuthSubmit, handleCreateProject, handleCreateKey, handleRevokeKey
   } = useProjectSettings();
+
+  const activeProject = projects.find((project) => project.id === selectedId) || null;
+  const jobs = useProjectJobs(session?.accessToken || null, activeProject, handleSignOut);
 
   if (!session?.accessToken) {
     return (
@@ -23,8 +28,6 @@ export function SettingsPage() {
       />
     );
   }
-
-  const activeProject = projects.find((project) => project.id === selectedId) || null;
 
   return (
     <section className="space-y-5">
@@ -50,19 +53,30 @@ export function SettingsPage() {
             onCreateProject={handleCreateProject}
           />
         </div>
-        <div className="lg:col-span-7">
+        <div className="space-y-5 lg:col-span-7">
           {activeProject ? (
-            <ProjectKeysPanel
-              project={activeProject}
-              keys={keys}
-              isLoading={keysLoading}
-              isMutating={keysMutating}
-              createdRawKey={createdRawKey}
-              errorMessage={keysError}
-              onCreateKey={handleCreateKey}
-              onRevokeKey={handleRevokeKey}
-              onDismissRawKey={() => setCreatedRawKey(null)}
-            />
+            <>
+              <ProjectKeysPanel
+                project={activeProject}
+                keys={keys}
+                isLoading={keysLoading}
+                isMutating={keysMutating}
+                createdRawKey={createdRawKey}
+                errorMessage={keysError}
+                onCreateKey={handleCreateKey}
+                onRevokeKey={handleRevokeKey}
+                onDismissRawKey={() => setCreatedRawKey(null)}
+              />
+              <FailedJobsPanel
+                project={activeProject}
+                createdRawKey={createdRawKey}
+                failedJobs={jobs.failedJobs}
+                isLoadingJobs={jobs.isLoadingJobs}
+                isRetryingId={jobs.isRetryingId}
+                onRetryJob={jobs.handleRetryJob}
+                onSendTestError={jobs.handleSendTestError}
+              />
+            </>
           ) : (
             <div className="rounded-xl border border-dashed border-[var(--border)] p-6 text-sm text-[var(--muted-foreground)]">
               Select or create a project to manage ingest keys.

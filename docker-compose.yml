@@ -6,6 +6,8 @@ services:
     ports:
       - "${PORT:-4000}:${PORT:-4000}"
     env_file:
+      - path: ./apps/api/.env
+        required: false
       - path: ./.env
         required: false
     restart: unless-stopped
@@ -16,6 +18,8 @@ services:
       dockerfile: apps/api/Dockerfile
     command: ["npm", "--workspace=apps/api", "run", "worker"]
     env_file:
+      - path: ./apps/api/.env
+        required: false
       - path: ./.env
         required: false
     healthcheck:

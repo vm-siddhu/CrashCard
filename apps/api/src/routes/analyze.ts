@@ -5,10 +5,9 @@ import { analyzeRateLimiter } from "../middleware/rateLimit.js";
 import { validateBody } from "../middleware/validate.js";
 import { PatternSummarySchema, TriggerCandidateSchema } from "../schemas/crashcard.js";
 import {
-  canSpendAiBudget,
+  consumeAiBudget,
   getCachedDiagnosis,
   hashShortlistPayload,
-  recordAiSpend,
   setCachedDiagnosis
 } from "../services/aiBudget.js";
 import { filterDangerousDiagnosisCommands } from "../services/commandFilter.js";
@@ -50,13 +49,12 @@ analyzeRouter.post(
     }
 
     const clientIp = req.ip || "unknown";
-    const budgetCheck = canSpendAiBudget(
-      clientIp,
-      env.AI_DAILY_GLOBAL_LIMIT,
-      env.AI_DAILY_IP_LIMIT
-    );
+    const usableGeminiKey = hasUsableGeminiKey(env);
+    const budgetCheck = usableGeminiKey
+      ? await consumeAiBudget(env, clientIp)
+      : { allowed: false as const };
 
-    if (!hasUsableGeminiKey(env) || !budgetCheck.allowed) {
+    if (!usableGeminiKey || !budgetCheck.allowed) {
       const fallback = filterDangerousDiagnosisCommands(buildFallbackDiagnosis(shortlist));
       res.status(200).json({
         source: "fallback",
@@ -67,7 +65,6 @@ analyzeRouter.post(
     }
 
     try {
-      recordAiSpend(clientIp);
       const aiDiagnosis = await generateAiDiagnosis(env, shortlist);
       const safeDiagnosis = filterDangerousDiagnosisCommands(aiDiagnosis);
       setCachedDiagnosis(cacheKey, safeDiagnosis);

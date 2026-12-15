@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { getCoreReadyMessage } from "@crashcard/core";
 import { app, createApp } from "./app.js";
 import { loadEnv } from "./config/env.js";
+import { startQueueWorker } from "./worker.js";
 
 export { app, createApp };
 
@@ -16,4 +17,10 @@ if (isDirectExecution) {
     console.log(getCoreReadyMessage("apps/api"));
     console.log(`CrashCard API listening on http://localhost:${env.PORT}`);
   });
+
+  if (env.RUN_WORKER) {
+    startQueueWorker(env).catch((err: unknown) => {
+      console.error("Embedded worker failed:", err instanceof Error ? err.message : "Unknown error");
+    });
+  }
 }

@@ -189,12 +189,24 @@ export function detectTriggers(
 
   let ruleConfidence: Confidence = "medium";
   const topScored = topItems[0];
-  const secondScored = topItems[1];
+  // A runner-up that appears after the top candidate and inside its cascade window is already
+  // reported as a cascade symptom (see cascade.ts), so it must not also count as a rival cause.
+  // Only candidates that are earlier than, or outside the cascade window of, the top one can
+  // make the result ambiguous.
+  const rival =
+    topScored === undefined
+      ? undefined
+      : topItems
+          .slice(1)
+          .find(
+            (item) =>
+              !isWithinCascadeWindow(topScored.cluster, item.cluster, usedLineOrderFallback)
+          );
   const isCloseTie =
     topScored !== undefined &&
-    secondScored !== undefined &&
+    rival !== undefined &&
     topScored.score > 0 &&
-    secondScored.score >= topScored.score * CLOSE_TIE_SCORE_RATIO;
+    rival.score >= topScored.score * CLOSE_TIE_SCORE_RATIO;
 
   if (usedLineOrderFallback || truncatedStartNotice || isCloseTie) {
     ruleConfidence = "low";
