@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { formatLineSpan } from "@/lib/markdown";
 
 export function CascadeGroupsCard({ cascadeGroups, cascadeTotalEvents }) {
   const [expanded, setExpanded] = useState(false);
@@ -14,15 +15,14 @@ export function CascadeGroupsCard({ cascadeGroups, cascadeTotalEvents }) {
         className="inline-flex items-center gap-1.5 text-sm font-medium"
       >
         {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-        Cascading symptoms collapsed ({cascadeTotalEvents} event(s) in {cascadeGroups.length} group(s))
+        Related errors collapsed ({cascadeTotalEvents} event(s) in {cascadeGroups.length} group(s))
       </button>
 
       {expanded && (
         <ul className="mt-3 space-y-2 font-mono text-xs">
           {cascadeGroups.map((group, idx) => (
             <li key={idx} className="rounded border border-[var(--border)] bg-[var(--muted)] p-2">
-              [{group.severity}] {group.count}x (lines {group.firstLine}-{group.lastLine}):{" "}
-              {group.sample}
+              [{group.severity}] {group.count}x ({formatLineSpan(group)}): {group.sample}
             </li>
           ))}
         </ul>

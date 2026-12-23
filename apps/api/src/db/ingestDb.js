@@ -73,6 +73,20 @@ export async function updateIncidentCause(env, incidentId, projectId, cause) {
   if (error) throw mapDbError(error, "Could not save incident explanation.");
 }
 
+export async function findIncidentMissingCause(env, projectId, fingerprint) {
+  const supabase = getSupabaseAdminClient(env);
+  const { data, error } = await supabase
+    .from("incidents")
+    .select("id")
+    .eq("project_id", projectId)
+    .eq("fingerprint", fingerprint)
+    .is("cause", null)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return data.id;
+}
+
 export async function insertFailedJob(env, { projectId, bossJobId, payload, errorMessage }) {
   const supabase = getSupabaseAdminClient(env);
   const { error } = await supabase.from("failed_ingest_jobs").insert({

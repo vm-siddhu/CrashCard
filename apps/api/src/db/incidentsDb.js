@@ -88,7 +88,12 @@ export async function updateIncidentStatus(env, incidentId, projectId, status) {
     .select("id, project_id, fingerprint, title, severity, status, first_seen, last_seen, count, cause")
     .maybeSingle();
 
-  if (error) throw mapDbError(error, "Could not update incident status.");
+  if (error) {
+    if (error.code === "23514" && status === "investigating") {
+      throw new HttpError(400, "MIGRATION_REQUIRED", "Run migration 005_incident_investigating_status.sql to use the 'investigating' status.");
+    }
+    throw mapDbError(error, "Could not update incident status.");
+  }
   return data ? formatIncident(data) : null;
 }
 

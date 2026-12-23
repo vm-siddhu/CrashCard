@@ -21,7 +21,7 @@ build
 
 # Non-runtime directories
 .github
-bench
+bench/cases
 scripts
 .UPGRADE.md
 UPGRADE_SPEC.md

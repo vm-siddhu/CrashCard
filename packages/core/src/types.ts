@@ -25,6 +25,7 @@ export interface PatternSummary {
   count: number;
   firstLine: number;
   lastLine: number;
+  lineNumbers?: number[];
   firstTimestamp?: number;
   sample: string;
 }

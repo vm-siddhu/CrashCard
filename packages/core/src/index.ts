@@ -21,6 +21,10 @@ export {
   type AnalyzeOptions
 } from "./parse/index.js";
 export {
+  extractErrorGroups,
+  type ExtractedUploadErrorGroup
+} from "./parse/extractErrors.js";
+export {
   buildExactFingerprintBase,
   computeTriggerFingerprint,
   isLowSpecificityError,

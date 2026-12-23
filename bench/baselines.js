@@ -1,4 +1,4 @@
-// Simple baseline heuristics and scoring helpers for bench/run.js.
+// Simple baseline heuristics and strict trigger-line scoring helpers for bench/run.js.
 
 const ERROR_LINE_PATTERN =
   /\b(error|fatal|exception|traceback|panic|failed|econnrefused|enoent|eaddrinuse|eresolve)\b/i;
@@ -32,27 +32,8 @@ export function findLastErrorLine(scrubbedText) {
 }
 
 export function doesPredictionMatch(prediction, labelCase) {
-  if (!prediction) return false;
-
-  if (typeof labelCase.trueTriggerLine === "number") {
-    if (prediction.lineNumber === labelCase.trueTriggerLine) return true;
-    if (
-      Array.isArray(prediction.evidenceLines) &&
-      prediction.evidenceLines.includes(labelCase.trueTriggerLine)
-    ) {
-      return true;
-    }
-  }
-
-  if (labelCase.trueKnownErrorId && prediction.knownErrorId === labelCase.trueKnownErrorId) {
-    return true;
-  }
-
-  const haystack =
-    `${prediction.headline || ""} ${prediction.text || ""} ${prediction.knownErrorId || ""}`.toLowerCase();
-  return labelCase.trueCauseKeywords.some((keyword) =>
-    haystack.includes(keyword.toLowerCase())
-  );
+  if (!prediction || typeof labelCase.trueTriggerLine !== "number") return false;
+  return prediction.lineNumber === labelCase.trueTriggerLine;
 }
 
 export function summarizeMethod(name, rows) {

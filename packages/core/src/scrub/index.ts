@@ -1,7 +1,6 @@
 import type { RedactionConfidence, RedactionRange, ScrubResult } from "../types.js";
 import {
   LOCAL_HOSTS,
-  LOOPBACK_IPS,
   isExistingLabel,
   isVersionStringContext,
   shouldSkipKeyValue
@@ -22,6 +21,7 @@ import {
 export interface ScrubOptions {
   allowUnmasked?: readonly string[];
   manualMasks?: readonly string[];
+  disabledCategories?: readonly string[];
 }
 
 export interface DetailedRedactionMatch {
@@ -74,7 +74,7 @@ function collectLayerACandidates(text: string): CandidateRange[] {
         end: start + rawValue.length,
         category: rule.category,
         confidence: "certain",
-        priority: 3,
+        priority: 5,
         rawValue
       });
     }
@@ -106,7 +106,7 @@ function collectLayerACandidates(text: string): CandidateRange[] {
         end: credsStart + creds.length,
         category,
         confidence: "certain",
-        priority: 3,
+        priority: 5,
         rawValue: creds
       });
     } else {
@@ -116,7 +116,7 @@ function collectLayerACandidates(text: string): CandidateRange[] {
         end: credsStart + span.length,
         category,
         confidence: "certain",
-        priority: 3,
+        priority: 5,
         rawValue: span
       });
     }
@@ -148,7 +148,7 @@ function collectLayerBAndPiiCandidates(text: string): CandidateRange[] {
       end: start + rawValue.length,
       category: "SECRET",
       confidence: "certain",
-      priority: 2,
+      priority: 4,
       rawValue
     });
   }
@@ -163,7 +163,7 @@ function collectLayerBAndPiiCandidates(text: string): CandidateRange[] {
       end: emailMatch.index + rawValue.length,
       category: "EMAIL",
       confidence: "certain",
-      priority: 2,
+      priority: 4,
       rawValue
     });
   }
@@ -174,7 +174,6 @@ function collectLayerBAndPiiCandidates(text: string): CandidateRange[] {
     const rawValue = ipMatch[0];
     const start = ipMatch.index;
     const end = start + rawValue.length;
-    if (LOOPBACK_IPS.has(rawValue)) continue;
     if (isVersionStringContext(text, start, end)) continue;
 
     candidates.push({
@@ -182,7 +181,7 @@ function collectLayerBAndPiiCandidates(text: string): CandidateRange[] {
       end,
       category: "IP",
       confidence: "certain",
-      priority: 2,
+      priority: 4,
       rawValue
     });
   }
@@ -198,7 +197,7 @@ function collectLayerBAndPiiCandidates(text: string): CandidateRange[] {
       end: start + userName.length,
       category: "USER",
       confidence: "certain",
-      priority: 2,
+      priority: 4,
       rawValue: userName
     });
   }
@@ -214,7 +213,7 @@ function collectLayerBAndPiiCandidates(text: string): CandidateRange[] {
       end: start + userName.length,
       category: "USER",
       confidence: "certain",
-      priority: 2,
+      priority: 4,
       rawValue: userName
     });
   }
@@ -246,7 +245,7 @@ function collectManualCandidates(text: string, manualMasks: readonly string[]): 
         end: idx + needle.length,
         category: "MANUAL",
         confidence: "certain",
-        priority: 4,
+        priority: 3,
         rawValue: needle
       });
       searchFrom = idx + needle.length;
@@ -288,13 +287,18 @@ export function scrubWithDetails(text: string, options: ScrubOptions = {}): Deta
 
   const allowSet = new Set(options.allowUnmasked ?? []);
   const manualMasks = options.manualMasks ?? [];
+  const disabledSet = new Set(options.disabledCategories ?? []);
 
   const allCandidates = [
     ...collectManualCandidates(text, manualMasks),
     ...collectLayerACandidates(text),
     ...collectLayerBAndPiiCandidates(text),
     ...collectLayerCCandidates(text)
-  ].filter((candidate) => candidate.priority === 4 || !allowSet.has(candidate.rawValue));
+  ].filter(
+    (candidate) =>
+      candidate.category === "MANUAL" ||
+      (!allowSet.has(candidate.rawValue) && !disabledSet.has(candidate.category))
+  );
 
   const resolved = resolveOverlaps(allCandidates);
   const registry = new LabelRegistry();

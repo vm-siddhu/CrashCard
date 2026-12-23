@@ -5,6 +5,7 @@ import { HttpError } from "../middleware/errorHandler.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { projectsRateLimiter } from "../middleware/rateLimit.js";
 import { validateBody } from "../middleware/validate.js";
+import { recordAuditEvent } from "../services/auditService.js";
 import {
   createProjectKey,
   createUserProject,
@@ -54,7 +55,17 @@ projectsRouter.get("/", async (req, res, next) => {
 
 projectsRouter.post("/", validateBody(CreateProjectSchema), async (req, res, next) => {
   try {
-    const project = await createUserProject(loadEnv(), req.body.name, req.user.id);
+    const env = loadEnv();
+    const project = await createUserProject(env, req.body.name, req.user.id);
+    await recordAuditEvent(env, {
+      projectId: project.id,
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      action: "project.created",
+      resourceType: "project",
+      resourceId: project.id,
+      summary: `Created project "${project.name}"`
+    });
     res.status(201).json({ project });
   } catch (err) {
     next(err);
@@ -73,8 +84,19 @@ projectsRouter.get("/:id/keys", async (req, res, next) => {
 
 projectsRouter.post("/:id/keys", validateBody(CreateKeySchema), async (req, res, next) => {
   try {
+    const env = loadEnv();
     const projectId = parseUuid(req.params.id, "project");
-    const created = await createProjectKey(loadEnv(), projectId, req.user.id, req.body.label);
+    const created = await createProjectKey(env, projectId, req.user.id, req.body.label);
+    await recordAuditEvent(env, {
+      projectId,
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      action: "api_key.created",
+      resourceType: "api_key",
+      resourceId: created.key.id,
+      summary: `Created API key "${created.key.label}" (${created.key.keyPrefix}...)`,
+      metadata: { keyPrefix: created.key.keyPrefix, label: created.key.label }
+    });
     res.status(201).json(created);
   } catch (err) {
     next(err);
@@ -83,9 +105,19 @@ projectsRouter.post("/:id/keys", validateBody(CreateKeySchema), async (req, res,
 
 projectsRouter.delete("/:id/keys/:keyId", async (req, res, next) => {
   try {
+    const env = loadEnv();
     const projectId = parseUuid(req.params.id, "project");
     const keyId = parseUuid(req.params.keyId, "key");
-    const revoked = await revokeProjectKey(loadEnv(), projectId, req.user.id, keyId);
+    const revoked = await revokeProjectKey(env, projectId, req.user.id, keyId);
+    await recordAuditEvent(env, {
+      projectId,
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      action: "api_key.revoked",
+      resourceType: "api_key",
+      resourceId: keyId,
+      summary: "Revoked API key"
+    });
     res.status(200).json({ revoked });
   } catch (err) {
     next(err);
@@ -94,8 +126,18 @@ projectsRouter.delete("/:id/keys/:keyId", async (req, res, next) => {
 
 projectsRouter.delete("/:id/keys", validateBody(RevokeKeyBodySchema), async (req, res, next) => {
   try {
+    const env = loadEnv();
     const projectId = parseUuid(req.params.id, "project");
-    const revoked = await revokeProjectKey(loadEnv(), projectId, req.user.id, req.body.keyId);
+    const revoked = await revokeProjectKey(env, projectId, req.user.id, req.body.keyId);
+    await recordAuditEvent(env, {
+      projectId,
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      action: "api_key.revoked",
+      resourceType: "api_key",
+      resourceId: req.body.keyId,
+      summary: "Revoked API key"
+    });
     res.status(200).json({ revoked });
   } catch (err) {
     next(err);

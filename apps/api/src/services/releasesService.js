@@ -32,11 +32,12 @@ export async function addIncidentFix(env, incidentId, user, rawNote) {
   }
 
   const note = scrub(rawNote.replace(/[\r\n\t]+/g, " ").trim().slice(0, 500)).text;
-  return insertIncidentFix(env, {
+  const saved = await insertIncidentFix(env, {
     incidentId: incident.id,
     projectId: incident.projectId,
     note,
     authorId: user.id,
     authorEmail: user.email
   });
+  return { ...saved, projectId: incident.projectId };
 }

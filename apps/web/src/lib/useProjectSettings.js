@@ -1,34 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  createIngestKey,
-  createProject,
-  listIngestKeys,
-  listProjects,
-  revokeIngestKey
-} from "@/lib/api";
-import { useAuthSession } from "@/lib/useAuthSession";
+import { createIngestKey, listIngestKeys, revokeIngestKey } from "@/lib/api";
+import { useWorkspace } from "@/lib/workspaceContext";
 
 export function useProjectSettings() {
-  const [projects, setProjects] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
-  const [projectsLoading, setProjectsLoading] = useState(false);
-  const [projectError, setProjectError] = useState(null);
+  const workspace = useWorkspace();
+  const { token, selectedId, handleSignOut, handleCreateProject } = workspace;
   const [keys, setKeys] = useState([]);
   const [keysLoading, setKeysLoading] = useState(false);
   const [keysMutating, setKeysMutating] = useState(false);
   const [createdRawKey, setCreatedRawKey] = useState(null);
   const [keysError, setKeysError] = useState(null);
-
-  const resetProjectState = useCallback(() => {
-    setProjects([]);
-    setSelectedId(null);
-    setKeys([]);
-    setCreatedRawKey(null);
-  }, []);
-
-  const auth = useAuthSession(resetProjectState);
-  const { handleSignOut } = auth;
-  const token = auth.session?.accessToken || null;
 
   const handleRequestError = useCallback(
     (err, setError, fallbackMessage) => {
@@ -42,30 +23,10 @@ export function useProjectSettings() {
   );
 
   useEffect(() => {
-    if (!token) return;
-    let cancelled = false;
-    setProjectsLoading(true);
-    setProjectError(null);
-
-    listProjects(token)
-      .then((loaded) => {
-        if (cancelled) return;
-        setProjects(loaded);
-        setSelectedId((prev) => (prev && loaded.some((p) => p.id === prev) ? prev : loaded[0]?.id || null));
-      })
-      .catch((err) => {
-        if (!cancelled) handleRequestError(err, setProjectError, "Could not load projects.");
-      })
-      .finally(() => {
-        if (!cancelled) setProjectsLoading(false);
-      });
-
-    return () => { cancelled = true; };
-  }, [token, handleRequestError]);
-
-  useEffect(() => {
     if (!token || !selectedId) {
       setKeys([]);
+      setKeysLoading(false);
+      setCreatedRawKey(null);
       return;
     }
     let cancelled = false;
@@ -74,28 +35,20 @@ export function useProjectSettings() {
     setCreatedRawKey(null);
 
     listIngestKeys(token, selectedId)
-      .then((loaded) => { if (!cancelled) setKeys(loaded); })
+      .then((loaded) => {
+        if (!cancelled) setKeys(loaded);
+      })
       .catch((err) => {
         if (!cancelled) handleRequestError(err, setKeysError, "Could not load keys.");
       })
-      .finally(() => { if (!cancelled) setKeysLoading(false); });
+      .finally(() => {
+        if (!cancelled) setKeysLoading(false);
+      });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [token, selectedId, handleRequestError]);
-
-  async function handleCreateProject(name) {
-    if (!token) return false;
-    setProjectError(null);
-    try {
-      const created = await createProject(token, name);
-      setProjects((prev) => [created, ...prev]);
-      setSelectedId(created.id);
-      return true;
-    } catch (err) {
-      handleRequestError(err, setProjectError, "Could not create project.");
-      return false;
-    }
-  }
 
   async function handleCreateKey(label) {
     if (!token || !selectedId) return;
@@ -118,18 +71,31 @@ export function useProjectSettings() {
     setKeysError(null);
     try {
       const revoked = await revokeIngestKey(token, selectedId, keyId);
-      setKeys((prev) => prev.map((k) => (k.id === keyId ? { ...k, revokedAt: revoked.revokedAt } : k)));
+      setKeys((prev) =>
+        prev.map((item) => (item.id === keyId ? { ...item, revokedAt: revoked.revokedAt } : item))
+      );
     } catch (err) {
-      handleRequestError(err, setKeysError, "Could not revoke key.");
+      handleRequestError(err, setKeysError, "Could not revoke ingest key.");
     } finally {
       setKeysMutating(false);
     }
   }
 
+  async function createProjectBoolean(name) {
+    const created = await handleCreateProject(name);
+    return Boolean(created);
+  }
+
   return {
-    ...auth,
-    projects, selectedId, setSelectedId, projectsLoading, projectError,
-    keys, keysLoading, keysMutating, createdRawKey, setCreatedRawKey, keysError,
-    handleCreateProject, handleCreateKey, handleRevokeKey
+    ...workspace,
+    keys,
+    keysLoading,
+    keysMutating,
+    createdRawKey,
+    setCreatedRawKey,
+    keysError,
+    handleCreateProject: createProjectBoolean,
+    handleCreateKey,
+    handleRevokeKey
   };
 }

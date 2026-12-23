@@ -1,36 +1,31 @@
 import { randomUUID } from "node:crypto";
 import { scrub } from "@crashcard/core";
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function parseRetryAfterMs(headerValue) {
+  if (!headerValue) return 1000;
+  const seconds = Number(headerValue);
+  if (Number.isFinite(seconds) && seconds > 0) return Math.min(120_000, Math.ceil(seconds * 1000));
+  const dateMs = Date.parse(headerValue);
+  if (Number.isFinite(dateMs)) return Math.min(120_000, Math.max(500, dateMs - Date.now()));
+  return 1000;
 }
 
 function normalizeError(err) {
-  if (err instanceof Error) {
-    return {
-      message: err.message || err.name || "Error",
-      stack: err.stack || ""
-    };
-  }
+  if (err instanceof Error) return { message: err.message || err.name || "Error", stack: err.stack || "" };
   const text = typeof err === "string" ? err : JSON.stringify(err || "Unknown error");
   return { message: text, stack: "" };
 }
 
 function buildSafeEvent(err, context = {}) {
   const { message, stack } = normalizeError(err);
-  const safeMessage = scrub(message.slice(0, 1000)).text;
-  const safeStack = stack ? scrub(stack.slice(0, 8000)).text : undefined;
-  const safeReqId =
-    typeof context.requestId === "string" ? scrub(context.requestId.slice(0, 120)).text : undefined;
-  const safeRelease =
-    typeof context.release === "string" ? scrub(context.release.slice(0, 120)).text : undefined;
-
   return {
     eventId: typeof context.eventId === "string" && context.eventId ? context.eventId : randomUUID(),
-    message: safeMessage || "Unknown error",
-    stack: safeStack,
-    requestId: safeReqId,
-    release: safeRelease,
+    message: scrub(message.slice(0, 1000)).text || "Unknown error",
+    stack: stack ? scrub(stack.slice(0, 8000)).text : undefined,
+    requestId: typeof context.requestId === "string" ? scrub(context.requestId.slice(0, 120)).text : undefined,
+    release: typeof context.release === "string" ? scrub(context.release.slice(0, 120)).text : undefined,
     severity: context.severity || "ERROR",
     occurredAt: context.occurredAt || new Date().toISOString()
   };
@@ -49,15 +44,17 @@ export function createSender(options = {}) {
   const queue = [];
   let timer = null;
   let activeFlush = null;
-  let stats = { sent: 0, dropped: 0, failed: 0 };
+  let rateLimitedUntil = 0;
+  const stats = { sent: 0, dropped: 0, failed: 0 };
 
   async function postBatch(batch) {
     if (!key || !baseUrl) {
       stats.failed += batch.length;
-      return false;
+      return { status: "failed" };
     }
 
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+      let waitMs = retryBaseMs * 2 ** attempt;
       try {
         const res = await fetch(`${baseUrl}/api/ingest/events`, {
           method: "POST",
@@ -66,35 +63,43 @@ export function createSender(options = {}) {
         });
         if (res.ok) {
           stats.sent += batch.length;
-          return true;
+          return { status: "sent" };
         }
-        if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+        if (res.status === 429) {
+          const retryAfterMs = parseRetryAfterMs(res.headers.get("retry-after"));
+          if (attempt >= maxRetries) return { status: "rate_limited", retryAfterMs };
+          waitMs = retryAfterMs;
+        } else if (res.status >= 400 && res.status < 500) {
           stats.failed += batch.length;
-          return false;
+          return { status: "failed" };
         }
       } catch {
-        // Retry transient network failures with growing delay keeping the same eventIds.
+        // Retry transient network errors while preserving eventIds.
       }
-      if (attempt < maxRetries) {
-        await sleep(retryBaseMs * 2 ** attempt);
-      }
+      if (attempt < maxRetries) await sleep(waitMs);
     }
     stats.failed += batch.length;
-    return false;
+    return { status: "failed" };
   }
 
   async function drainQueue() {
     while (queue.length > 0) {
+      const waitRemaining = rateLimitedUntil - Date.now();
+      if (waitRemaining > 0) await sleep(waitRemaining);
       const batch = queue.splice(0, batchSize);
-      await postBatch(batch);
+      const outcome = await postBatch(batch);
+      if (outcome.status === "rate_limited") {
+        // Keep events queued without counting them as failed; wait for Retry-After.
+        queue.unshift(...batch);
+        rateLimitedUntil = Date.now() + outcome.retryAfterMs;
+        break;
+      }
     }
   }
 
   async function flush() {
     if (activeFlush) return activeFlush;
-    activeFlush = drainQueue().finally(() => {
-      activeFlush = null;
-    });
+    activeFlush = drainQueue().finally(() => { activeFlush = null; });
     await activeFlush;
     return { ...stats, buffered: queue.length };
   }
@@ -102,24 +107,19 @@ export function createSender(options = {}) {
   function ensureTimer() {
     if (timer) return;
     timer = setInterval(() => {
-      if (queue.length > 0) void flush();
+      if (queue.length > 0 && Date.now() >= rateLimitedUntil) void flush();
     }, flushIntervalMs);
     if (typeof timer.unref === "function") timer.unref();
   }
 
   function captureError(err, context = {}) {
     try {
-      if (queue.length >= maxQueue) {
-        queue.shift();
-        stats.dropped += 1;
-      }
+      if (queue.length >= maxQueue) { queue.shift(); stats.dropped += 1; }
       queue.push(buildSafeEvent(err, { release: defaultRelease, ...context }));
       ensureTimer();
-      if (queue.length >= batchSize) {
-        setImmediate(() => void flush());
-      }
+      if (queue.length >= batchSize && Date.now() >= rateLimitedUntil) setImmediate(() => void flush());
     } catch {
-      // Never throw or slow down the host app.
+      // Never crash or slow down the host app.
     }
   }
 
@@ -130,10 +130,7 @@ export function createSender(options = {}) {
   }
 
   async function stop() {
-    if (timer) {
-      clearInterval(timer);
-      timer = null;
-    }
+    if (timer) { clearInterval(timer); timer = null; }
     return flush();
   }
 

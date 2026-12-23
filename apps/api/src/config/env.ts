@@ -16,6 +16,7 @@ const envSchema = z.object({
   DATABASE_URL: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   RUN_WORKER: z.preprocess((val) => String(val).toLowerCase() === "true", z.boolean()).default(false),
   INGEST_EVENTS_PER_MINUTE: z.coerce.number().int().positive().default(2000),
+  MAX_UPLOAD_MB: z.coerce.number().int().positive().max(500).default(50),
   GEMINI_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   AI_DAILY_GLOBAL_LIMIT: z.coerce.number().int().positive().default(200),

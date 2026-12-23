@@ -10,6 +10,7 @@ COPY apps/web/package.json ./apps/web/
 RUN npm ci --workspace=apps/api --workspace=packages/core --omit=dev
 
 COPY packages/core ./packages/core
+COPY bench ./bench
 COPY apps/api ./apps/api
 
 ENV NODE_ENV=production

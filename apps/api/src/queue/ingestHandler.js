@@ -1,65 +1,29 @@
 import { computeTriggerFingerprint, matchKnownError, scrub } from "@crashcard/core";
-import { ingestErrorEventTx, insertFailedJob, updateIncidentCause } from "../db/ingestDb.js";
-import { findReleaseForEvent } from "../db/releasesDb.js";
-import { consumeAiBudget } from "../services/aiBudget.js";
-import { filterDangerousDiagnosisCommands } from "../services/commandFilter.js";
-import { buildFallbackDiagnosis, generateAiDiagnosis } from "../services/llm.js";
-import { hasUsableGeminiKey } from "../config/env.js";
+import { ingestErrorEventTx, insertFailedJob, findIncidentMissingCause, updateIncidentCause } from "../db/ingestDb.js";
+import { listReleasesForProject } from "../db/releasesDb.js";
+import { evaluateProjectAlerts } from "../services/alertsService.js";
+import { resolveIncidentCause as resolveNewIncidentCause } from "../services/causeService.js";
 
-function buildRuleShortlist(event, fingerprint) {
-  const sample = event.stack ? `${event.message}\n${event.stack}` : event.message;
-  const known = matchKnownError(sample);
-  const lines = sample.split(/\r?\n/).slice(0, 12).map((text, idx) => ({ lineNumber: idx + 1, text }));
-  return {
-    candidates: [
-      {
-        id: "trig-1",
-        score: 100,
-        pattern: {
-          signature: fingerprint.exactKey,
-          classKey: fingerprint.classKey || known?.classKey || null,
-          severity: event.severity || "ERROR",
-          count: 1,
-          firstLine: 1,
-          lastLine: lines.length,
-          sample: event.message.slice(0, 240)
-        },
-        knownErrorId: known?.id,
-        contextLines: lines
-      }
-    ],
-    topPatterns: [],
-    ruleConfidence: known ? "high" : "medium"
-  };
-}
-
-async function resolveNewIncidentCause(env, event, fingerprint) {
-  const shortlist = buildRuleShortlist(event, fingerprint);
-  if (hasUsableGeminiKey(env)) {
-    const budget = await consumeAiBudget(env, "worker");
-    if (budget.allowed) {
-      try {
-        const ai = await generateAiDiagnosis(env, shortlist);
-        return filterDangerousDiagnosisCommands(ai);
-      } catch {
-        // Fall through cleanly to deterministic offline rules when AI fails.
-      }
+function selectReleaseId(releases, releaseVersion, occurredAt) {
+  if (releaseVersion) {
+    const exact = releases.find((r) => r.version === releaseVersion);
+    return exact ? exact.id : null;
+  }
+  const eventMs = new Date(occurredAt).getTime();
+  for (const rel of releases) {
+    if (new Date(rel.deployed_at).getTime() <= eventMs) {
+      return rel.id;
     }
   }
-  return filterDangerousDiagnosisCommands(buildFallbackDiagnosis(shortlist));
+  return null;
 }
 
-async function processSingleEvent(env, projectId, rawEvent, releaseCache, fpCache) {
+async function processSingleEvent(env, projectId, rawEvent, releases, fpCache, checkedMissingCause) {
   const message = scrub(String(rawEvent.message || "Unknown error").slice(0, 1000)).text;
   const stack = rawEvent.stack ? scrub(String(rawEvent.stack).slice(0, 8000)).text : null;
   const requestId = rawEvent.requestId ? scrub(String(rawEvent.requestId).slice(0, 120)).text : null;
   const occurredAt = rawEvent.occurredAt || new Date().toISOString();
-
-  const relKey = rawEvent.release || "__latest__";
-  if (!releaseCache.has(relKey)) {
-    releaseCache.set(relKey, await findReleaseForEvent(env, projectId, rawEvent.release || null, occurredAt));
-  }
-  const releaseId = releaseCache.get(relKey);
+  const releaseId = selectReleaseId(releases, rawEvent.release || null, occurredAt);
 
   const firstLine = message.split(/\r?\n/)[0] || message;
   const known = matchKnownError(stack ? `${message}\n${stack}` : message);
@@ -94,10 +58,23 @@ async function processSingleEvent(env, projectId, rawEvent, releaseCache, fpCach
     cause: null
   });
 
-  // Generate cause once when the incident is first created; works with AI off too.
-  if (tx.isNew && tx.incidentId) {
+  // Generate cause once on creation, or backfill on retry if a prior attempt failed before updating cause.
+  let targetIncidentId = tx.isNew ? tx.incidentId : null;
+  if (!targetIncidentId && !checkedMissingCause.has(fingerprint.exactKey)) {
+    checkedMissingCause.add(fingerprint.exactKey);
+    targetIncidentId = await findIncidentMissingCause(env, projectId, fingerprint.exactKey);
+  }
+  if (targetIncidentId) {
     const cause = await resolveNewIncidentCause(env, { ...rawEvent, message, stack }, fingerprint);
-    await updateIncidentCause(env, tx.incidentId, projectId, cause);
+    await updateIncidentCause(env, targetIncidentId, projectId, cause);
+  }
+  if (!tx.deduplicated && tx.incidentId) {
+    await evaluateProjectAlerts(env, projectId, {
+      id: tx.incidentId,
+      title: firstLine.slice(0, 160),
+      severity: rawEvent.severity || "ERROR",
+      snippet: stack ? `${message}\n${stack}` : message
+    });
   }
 }
 
@@ -107,13 +84,16 @@ export async function processIngestJob(env, job) {
     throw new Error("Malformed ingest job payload.");
   }
 
-  const releaseCache = new Map();
+  const releases = await listReleasesForProject(env, projectId);
   const fpCache = new Map();
+  const checkedMissingCause = new Set();
   const chunkSize = 15;
   for (let i = 0; i < events.length; i += chunkSize) {
     const chunk = events.slice(i, i + chunkSize);
     await Promise.all(
-      chunk.map((rawEvent) => processSingleEvent(env, projectId, rawEvent, releaseCache, fpCache))
+      chunk.map((rawEvent) =>
+        processSingleEvent(env, projectId, rawEvent, releases, fpCache, checkedMissingCause)
+      )
     );
   }
 }
